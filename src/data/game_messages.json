@@ -1,0 +1,2994 @@
+[
+  {
+    "id": "wild_01",
+    "source": "wild",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "VD-APNABK-S",
+    "flags": [],
+    "text": "ApnaBank: Rs.1,850 spent on debit card ending 3104 at MetroMart. If you did not authorize this, lock card in the official app. Never share OTP.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "wild_02",
+    "source": "wild",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "VD-NAVBK-S",
+    "flags": [],
+    "text": "Your login OTP for NavBharat Bank mobile banking is 551092. Do not disclose this code to anyone claiming to be bank support.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "wild_03",
+    "source": "wild",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "VD-SWFPST-S",
+    "flags": [],
+    "text": "SwiftPost: Package SP99201 from DesiCart has been handed over to your apartment security guard. Track status inside SwiftPost app.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "wild_04",
+    "source": "wild",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "email",
+    "lang": "en",
+    "sender": "noreply@surakshapay.example.invalid",
+    "flags": [],
+    "text": "Subject: Monthly Water Utility Receipt. Paid Rs.420 via SurakshaPay on 12 Dec. View receipt anytime under Billing History in your official portal.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "wild_05",
+    "source": "wild",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "hinglish",
+    "sender": "VD-JANFIN-S",
+    "flags": [],
+    "text": "JanataFin: Aapke khate XX5512 me Rs.3,400 jama huye hain. Kisi bhi anjaan vyakti ke saath apna PIN ya OTP bilkul share na karein.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "wild_06",
+    "source": "wild",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "Saved Contact",
+    "flags": [],
+    "text": "Arre Priya, kal ke class ke baad canteen me milte hain? Maine lab record submit kar diya hai.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "wild_07",
+    "source": "wild",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "VD-KWKUPI-S",
+    "flags": [],
+    "text": "KwikUPI: Mandate of Rs.599 for VayuNet fiber broadband will run automatically tomorrow. Manage or pause inside KwikUPI AutoPay.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "wild_08",
+    "source": "wild",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "email",
+    "lang": "en",
+    "sender": "updates@portal.example.invalid",
+    "flags": [],
+    "text": "Subject: Password Reset Complete. Your BazaarDirect password was just updated. If unrecognized, contact toll-free 1800-000-0101 immediately.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "wild_09",
+    "source": "wild",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "VD-SAHYOG-S",
+    "flags": [],
+    "text": "Sahyog Bank Advisory: Our executives never ask for remote screen access, card CVV, or SMS OTP to unblock accounts.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "wild_10",
+    "source": "wild",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "Saved Contact",
+    "flags": [],
+    "text": "Hi Rohan, dropped the spare shop keys with our neighbor Ramesh uncle. Text me once you lock up tonight.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "wild_11",
+    "source": "wild",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-APNA99",
+    "flags": [
+      "Urgency",
+      "Suspicious link"
+    ],
+    "text": "ALERT: ApnaBank A/c XX8841 suspended today for missing video-KYC! Upload PAN right now at http://apna-rekyc.example.invalid/fix or lose access.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "wild_12",
+    "source": "wild",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "hinglish",
+    "sender": "AX-NAVB99",
+    "flags": [
+      "Urgency",
+      "Suspicious link"
+    ],
+    "text": "NavBharat Bank Notice: Aapka netbanking password aaj midnight ko band hoga. Chalu rakhne ke liye abhi https://nav-secure.example.test/kyc kholein.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "wild_13",
+    "source": "wild",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00188",
+    "flags": [
+      "Impersonation",
+      "Asks OTP/PIN"
+    ],
+    "text": "Good afternoon from JanataFin Risk Cell. Your debit card got flagged for duplicate PAN. Call +91-90000-00188 and confirm your 6-digit OTP to keep card active.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "wild_14",
+    "source": "wild",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "alerts@sahyogbank-help.example.invalid",
+    "flags": [
+      "Urgency",
+      "Suspicious link",
+      "Impersonation"
+    ],
+    "text": "Subject: Mandatory CKYC Reactivation. Salary deposits to Sahyog Bank A/c XX2190 are paused until you verify ATM PIN at http://sahyog-ckyc.example.invalid/auth.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "wild_15",
+    "source": "wild",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-NAGR99",
+    "flags": [
+      "Too good to be true",
+      "Suspicious link"
+    ],
+    "text": "Nagarik Bank Reward: 4,500 points worth Rs.1,800 expire in 45 mins! Log in at https://tiny-go.example.invalid/pts8 to redeem before account block.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "wild_16",
+    "source": "wild",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "hinglish",
+    "sender": "AX-APNA99",
+    "flags": [
+      "Asks OTP/PIN",
+      "Urgency"
+    ],
+    "text": "Aapke ApnaBank khate se Rs.9,999 katne ki request aayi hai. Cancel karne ke liye turant +91-90000-00321 par OTP batayein.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "wild_17",
+    "source": "wild",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Asks OTP/PIN"
+    ],
+    "text": "Hello sir, Sahyog Bank senior manager speaking. Install ScreenHelp APK from http://tiny-go.example.invalid/app2 and read your SMS OTP for instant KYC clearance.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "wild_18",
+    "source": "wild",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Urgency",
+      "Suspicious link"
+    ],
+    "text": "Subject: Final Warning - Dormant Account Freeze. Verify Aadhaar and mobile OTP at https://clk.example.test/dormant within 2 hours.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "wild_19",
+    "source": "wild",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-JANF99",
+    "flags": [
+      "Urgency",
+      "Suspicious link"
+    ],
+    "text": "JanataFin: Your mobile banking SIM binding failed. Re-verify card expiry + CVV at http://janata-sim.example.invalid/bind before 6 PM.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "wild_20",
+    "source": "wild",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "hinglish",
+    "sender": "AX-NAGR99",
+    "flags": [
+      "Urgency",
+      "Suspicious link"
+    ],
+    "text": "Chetavani! Nagarik Bank KYC update nahi hua toh 30 din ke liye khata seal hoga. Abhi link par click karein: https://nagarik-help.example.test/go",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "wild_21",
+    "source": "wild",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Money request",
+      "Asks OTP/PIN"
+    ],
+    "text": "Hey I am buying your old study desk on DesiCart! Sent Rs.3,500 on SurakshaPay—just tap Accept Collect and enter your UPI PIN to receive money.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "wild_22",
+    "source": "wild",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-KWKU99",
+    "flags": [
+      "Too good to be true",
+      "Suspicious link"
+    ],
+    "text": "KwikUPI Festive Scratch Card: You won Rs.1,500 instant wallet bonus! Open http://kwik-bonus.example.invalid/claim and authenticate with UPI PIN.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "wild_23",
+    "source": "wild",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Asks OTP/PIN",
+      "Money request"
+    ],
+    "text": "Dukaanwale bhai, galti se Rs.2,200 zyada bhej diye! Jo QR bheja hai scan karke apna PIN daalo, paisa aapke paas hi aayega.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "wild_24",
+    "source": "wild",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-RPMI99",
+    "flags": [
+      "Asks OTP/PIN",
+      "Urgency"
+    ],
+    "text": "RupeeMint Dispute Team: Rs.4,999 double debit reported. Share the 6-digit SMS code on +91-90000-00277 within 10 mins to auto-refund.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "wild_25",
+    "source": "wild",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Asks OTP/PIN"
+    ],
+    "text": "Hi, BharosaPay merchant onboarding here. Your zero-MDR QR needs one-time activation: read back the OTP SMS you just received.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "wild_26",
+    "source": "wild",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Suspicious link",
+      "Money request"
+    ],
+    "text": "Subject: Pending Merchant Refund #UP9102. Authorize Rs.1 test collect via https://refund-upi.example.test/pin to release Rs.2,400.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "wild_27",
+    "source": "wild",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "hinglish",
+    "sender": "AX-SURP99",
+    "flags": [
+      "Asks OTP/PIN",
+      "Urgency"
+    ],
+    "text": "SurakshaPay Alert: Aapka UPI handle aaj raat block ho jayega! Naya 6-digit PIN set karne ke liye http://tiny-go.example.invalid/pin9 kholein.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "wild_28",
+    "source": "wild",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Money request",
+      "Asks OTP/PIN"
+    ],
+    "text": "Sir, Army hostel canteen order Rs.6,000 approved! First scan QR and send Rs.5 test—PIN entry only adds balance to your shop account.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "wild_29",
+    "source": "wild",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-MTRM99",
+    "flags": [
+      "Asks OTP/PIN",
+      "Impersonation"
+    ],
+    "text": "MetroMart Billing Error: You were charged twice. Call +91-90000-00411 with your UPI refund OTP to reverse Rs.1,299 immediately.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "wild_30",
+    "source": "wild",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Asks OTP/PIN",
+      "Urgency"
+    ],
+    "text": "Bhai mera KwikUPI login nahi ho raha aur turant rent bhejna hai. Jo OTP abhi tumhare phone par aaya jaldi forward kar do!",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "wild_31",
+    "source": "wild",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Too good to be true",
+      "Suspicious link"
+    ],
+    "text": "JACKPOT! Your mobile number won Rs.15,00,000 in MahaLotto Diwali Draw! Claim within 1 hour at http://mahalotto.example.invalid/win",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "wild_32",
+    "source": "wild",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Too good to be true",
+      "Money request"
+    ],
+    "text": "Earn Rs.4,500/day liking product listings from home! Complete 2 demo ratings, then deposit Rs.1,000 VIP task fee to unlock Rs.12,000 withdrawal.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "wild_33",
+    "source": "wild",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Too good to be true",
+      "Suspicious link"
+    ],
+    "text": "FastLoan Mitra: Rs.1,50,000 instant personal loan in 90 seconds! Zero CIBIL check, no income proof. Install APK: https://clk.example.test/loan7",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "wild_34",
+    "source": "wild",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "+91-90000-00190",
+    "flags": [
+      "Too good to be true",
+      "Money request"
+    ],
+    "text": "Badhai ho! FestiveSpin par aapka number Rs.8,00,000 car lucky draw jeeta hai. File charge Rs.2,500 UPI karein +91-90000-00190 par.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "wild_35",
+    "source": "wild",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Too good to be true",
+      "Money request"
+    ],
+    "text": "Subject: Selected for Airport Ticketing Staff (No Exam). Monthly pay Rs.38,000. Deposit Rs.1,499 uniform & ID badge charge today to confirm joining.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "wild_36",
+    "source": "wild",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "hinglish",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Money request",
+      "Urgency"
+    ],
+    "text": "Aapka Rs.2,00,000 loan approve ho chuka hai! 30 minute me bank me paise paane ke liye Rs.999 GST stamp fee http://tiny-go.example.invalid/gst par pay karein.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "wild_37",
+    "source": "wild",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Too good to be true",
+      "Suspicious link"
+    ],
+    "text": "Guaranteed 3x crypto profit in 5 days! Join CashPulse VIP analysts—start with just Rs.500 via https://cashpulse.example.test/vip",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "wild_38",
+    "source": "wild",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Too good to be true",
+      "Money request"
+    ],
+    "text": "Subject: RozgarTask Hub Freelance Offer. Earn Rs.1,200 per typed page. Send Rs.650 refundable software activation fee to get project files.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "wild_39",
+    "source": "wild",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Too good to be true",
+      "Suspicious link"
+    ],
+    "text": "Student Laptop & Rs.50,000 Grant Award! Your roll number was picked—pay Rs.299 courier verification at http://grant-claim.example.invalid/go",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "wild_40",
+    "source": "wild",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Too good to be true",
+      "Money request"
+    ],
+    "text": "Part-time work from phone: Roz 2 ghante hotel review likho aur Rs.3,000 kamao! Shuru karne ke liye Rs.500 security deposit bhejo.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "wild_41",
+    "source": "wild",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-TEZP99",
+    "flags": [
+      "Urgency",
+      "Suspicious link",
+      "Money request"
+    ],
+    "text": "TezParcel: Shipment TX8821 stuck at local hub—incomplete street pin. Pay Rs.25 re-dispatch charge within 2 hours at http://tez-drop.example.invalid/fee",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "wild_42",
+    "source": "wild",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "CyberCell Demo Inspector here. An international parcel under your Aadhaar had illegal SIM cards. Stay on video call and transfer Rs.25,000 escrow bond!",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "wild_43",
+    "source": "wild",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Impersonation",
+      "Urgency"
+    ],
+    "text": "TelecomReg Desk Warning: All mobile numbers linked to your ID disconnect in 2 hours due to spam complaint! Dial +91-90000-00402 immediately.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "wild_44",
+    "source": "wild",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Impersonation",
+      "Suspicious link"
+    ],
+    "text": "Subject: TaxVerify Unit - Excess TDS Refund Rs.14,200. Confirm your bank account and debit card details at https://taxrefund-demo.example.test/claim",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "wild_45",
+    "source": "wild",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "hinglish",
+    "sender": "AX-BIJL99",
+    "flags": [
+      "Impersonation",
+      "Urgency"
+    ],
+    "text": "BijliBoard Final Notice: Bill update nahi hone se aaj raat 9:30 baje aapka meter kaat diya jayega! Turant officer +91-90000-00355 ko call karein.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "wild_46",
+    "source": "wild",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-SWFP99",
+    "flags": [
+      "Suspicious link",
+      "Money request"
+    ],
+    "text": "SwiftPost Customs: Overseas gift box SP412 requires Rs.1,950 clearance duty today. Pay at http://customs-clear.example.invalid/pay",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "wild_47",
+    "source": "wild",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Urgency"
+    ],
+    "text": "Customs Clearance Demo se notice: Aapke naam par DakExpress parcel me banned dawai pakdi gayi hai. FIR rokne ke liye abhi video call par aayein!",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "wild_48",
+    "source": "wild",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Impersonation",
+      "Suspicious link"
+    ],
+    "text": "Subject: Pending Traffic Court Challan #CH5501. Settle Rs.2,000 penalty via https://echallan-pay.example.test/settle or driving license suspends tonight.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "wild_49",
+    "source": "wild",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-JVNG99",
+    "flags": [
+      "Urgency",
+      "Suspicious link"
+    ],
+    "text": "JeevanGas Alert: Pipeline supply scheduled for cutoff at 8 PM! Update bill receipt at http://tiny-go.example.invalid/gas4 immediately.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "wild_50",
+    "source": "wild",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Money request"
+    ],
+    "text": "This is TaxVerify Audit Officer. Do not hang up or tell family—move Rs.15,000 into our safe verification account to close warrant #WR902.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "wild_51",
+    "source": "wild",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00112",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Hi Priya, it's Aarav on a temporary number! Lost my wallet near Pune station—please UPI Rs.3,500 to +91-90000-00112 urgently, paying back tonight.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "wild_52",
+    "source": "wild",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Subject: Urgent Client Gift Vouchers. I am stuck in a board review and cannot speak. Buy 4 gift cards of Rs.2,500 and reply with codes in 20 mins. - Manager",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "wild_53",
+    "source": "wild",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Beta main tumhare Chacha bol raha hoon, naya SIM liya hai. Clinic me admit hoon, turant Rs.7,800 is number par bhej do kisi ko batana mat!",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "wild_54",
+    "source": "wild",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Mom my phone slipped and screen is dead, texting from hostel friend's phone +91-90000-00290. Need Rs.4,999 before 5 PM for exam fee!",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "wild_55",
+    "source": "wild",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Asks OTP/PIN"
+    ],
+    "text": "Hey bro, my social account locked out and I accidentally used your phone as backup! Quick, send me the 6-digit SMS code you just got.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "wild_56",
+    "source": "wild",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "+91-90000-00499",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Boss bol raha hoon office se—client meeting me fasa hoon call mat uthana. Vendor +91-90000-00499 ko abhi Rs.12,500 transfer kar do!",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "wild_57",
+    "source": "wild",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Suspicious link"
+    ],
+    "text": "OMG is that your photo going viral?! Log in quickly at http://clip-check.example.invalid/view to delete it before everyone sees!",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "wild_58",
+    "source": "wild",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Impersonation",
+      "Money request"
+    ],
+    "text": "Hey Neha, Vikram here—card declined at Jaipur pharmacy! Can you pay Rs.1,499 to shopkeeper +91-90000-00167? Will settle tonight.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "wild_59",
+    "source": "wild",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Subject: Updated Supplier Bank Account. Skip phone confirmation and wire today's Rs.25,000 invoice to A/c XX9901 within 30 mins. - Team Lead",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "wild_60",
+    "source": "wild",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "+91-90000-00333",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Dost urgent madad chahiye! Highway par challan kat gaya aur UPI nahi chal raha. +91-90000-00333 par Rs.2,500 bhej de shaam ko le lena.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "prize_loan_job_te_0023",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Too good to be true",
+      "Money request"
+    ],
+    "text": "Subject: Work-From-Home Typing Job Approved. Earn Rs.1,500 per page. Pay Rs.2,500 software license deposit to start.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "safe_legit_te_0064",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "VD-DAKEXP-S",
+    "flags": [],
+    "text": "DakExpress: Parcel SP48291 has reached Kochi hub and will arrive by 15 Dec. Track inside the DakExpress app.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "prize_loan_job_te_0033",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Too good to be true",
+      "Urgency",
+      "Suspicious link"
+    ],
+    "text": "FINAL CALL: Your FestiveSpin prize Rs.5,00,000 expires in midnight! Claim via https://clk.example.test/win5 before forfeited.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "impersonation_urgent_te_0095",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Mom/Dad my phone fell in water, texting from friend's phone +91-90000-00219. Need Rs.25,000 urgently for college fee deadline!",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "prize_loan_job_te_0091",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "hinglish",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Too good to be true",
+      "Urgency"
+    ],
+    "text": "Dhamaka! KiranaFresh lucky draw me aapne Rs.75,000 jeeta hai! 2 hours me https://task-earn.example.test/join par claim karein.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "prize_loan_job_te_0079",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Too good to be true",
+      "Suspicious link"
+    ],
+    "text": "Earn Rs.5,000 daily from your phone! No experience needed. Click http://tiny-go.example.invalid/w77z to join CashPulse private task channel.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "prize_loan_job_te_0084",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00101",
+    "flags": [
+      "Too good to be true",
+      "Money request"
+    ],
+    "text": "HR Recruiter: Remote packaging job Rs.40,000/month! Pay Rs.850 registration ID fee via UPI to +91-90000-00101.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "upi_otp_te_0061",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "hinglish",
+    "sender": "AX-RPMI99",
+    "flags": [
+      "Money request",
+      "Too good to be true"
+    ],
+    "text": "RupeeMint Dhamaka Offer! Rs.4,999 seedha bank me paane ke liye http://upi-refund.example.invalid/pin par apna UPI PIN verify karein.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "impersonation_urgent_te_0079",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Hi Rohan, this is my new number! I lost my wallet in Indore, please send Rs.4,999 urgently via UPI and I will return it tonight.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "impersonation_urgent_te_0081",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00219",
+    "flags": [
+      "Impersonation",
+      "Money request"
+    ],
+    "text": "Hey! Can you lend me Rs.240 for midnight? My salary got delayed till Monday—send to this alternate UPI +91-90000-00219.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "courier_authority_te_0011",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Impersonation",
+      "Suspicious link"
+    ],
+    "text": "Subject: Notice from Customs Clearance Demo Compliance. Verify your PAN and Aadhaar at http://parcel-fee.example.invalid/address within midnight to avoid Rs.4,999 fine.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "kyc_bank_te_0058",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "hinglish",
+    "sender": "AX-SAHY99",
+    "flags": [
+      "Urgency",
+      "Asks OTP/PIN"
+    ],
+    "text": "Kripya dhyan dein: Sahyog Bank account XX1175 band hone wala hai. Abhi +91-90000-00219 par call karke OTP verify karein.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "impersonation_urgent_te_0044",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Asks OTP/PIN"
+    ],
+    "text": "Hi! I am Aarav's cousin. Need to verify our family group vote—please share the 6-digit SMS code you just received.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "courier_authority_te_0116",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Urgency"
+    ],
+    "text": "This is Inspector from CyberCell Demo Lucknow. Your Aadhaar was used in a parcel containing banned items. Do not tell anyone; verify now.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "impersonation_urgent_te_0078",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Mummy mera phone chori ho gaya, dost ke phone se message kar raha hoon. Turant Rs.1,499 bhejo ticket karwani hai!",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "prize_loan_job_te_0047",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Too good to be true",
+      "Urgency"
+    ],
+    "text": "Subject: Unclaimed Prize Notification DL33890. Rs.10,00,000 awaits you. Reply with bank account & pay Rs.25,000 courier charge.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "prize_loan_job_te_0099",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "+91-90000-00455",
+    "flags": [
+      "Too good to be true",
+      "Urgency"
+    ],
+    "text": "Sirf aaj ke liye: CashPulse lottery ticket TXN90218 par Rs.75,000 laga hai! Abhi call karein +91-90000-00455.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "impersonation_urgent_te_0148",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Namaste, main Vikram Jaipur se—aapke purane dost. Gaadi kharab ho gayi highway par, Rs.7,800 UPI kar do please!",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "courier_authority_te_0185",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-BIJL99",
+    "flags": [
+      "Suspicious link",
+      "Money request"
+    ],
+    "text": "BijliBoard: Smart meter recharge failed! Top up Rs.25,000 immediately via http://tiny-go.example.invalid/p3c8 or power shuts off in 30 minutes.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "courier_authority_te_0118",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Impersonation",
+      "Urgency"
+    ],
+    "text": "Customs Clearance Demo: Your mobile number is flagged for spam calls and will be blocked in today 6 PM. Verify identity at +91-90000-00388.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "safe_legit_te_0121",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "VD-SWFPST-S",
+    "flags": [],
+    "text": "SwiftPost: Failed delivery attempt for SP48291 because gate was closed. Re-delivery scheduled automatically for tomorrow.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "impersonation_urgent_te_0163",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00219",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Hello, this is your Manager (Vikram). Stuck in an urgent client meeting and my UPI is down. Pay Rs.1,499 to this vendor number +91-90000-00219 right now!",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "kyc_bank_te_0144",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-APNA99",
+    "flags": [
+      "Suspicious link",
+      "Urgency"
+    ],
+    "text": "ALERT: Sahyog Bank account XX3509 flagged for incomplete CKYC. Complete verification in today 6 PM: https://apnabank-update.example.invalid/pan",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "upi_otp_te_0123",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Too good to be true",
+      "Asks OTP/PIN"
+    ],
+    "text": "Mubarak ho! RupeeMint par Rs.25,000 ka voucher mila hai. Wallet me lene ke liye PIN enter karein: https://claim-now.example.test/cashback",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "kyc_bank_te_0062",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Suspicious link"
+    ],
+    "text": "Hello from Nagarik Bank KYC Support. Your PAN link failed. Open http://verify-kyc.example.invalid/login and upload details now so salary is not held.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "safe_legit_te_0037",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "Saved Contact",
+    "flags": [],
+    "text": "Hey, reached Bhopal station safely! Will drop by the shop around 5 PM after finishing the paperwork.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "kyc_bank_te_0168",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-NAGR99",
+    "flags": [
+      "Urgency",
+      "Suspicious link"
+    ],
+    "text": "FINAL REMINDER from Nagarik Bank: Account XX6640 frozen at midnight unless e-KYC form is submitted at http://sec-alert.example.invalid/unlock.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "courier_authority_te_0144",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-BIJL99",
+    "flags": [
+      "Urgency",
+      "Money request"
+    ],
+    "text": "BijliBoard Final Warning: Your electricity meter will be cut tonight at 9 PM due to unpaid bill SP48291! Call officer +91-90000-00101 immediately.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "prize_loan_job_te_0022",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Too good to be true",
+      "Suspicious link",
+      "Money request"
+    ],
+    "text": "CONGRATS! You WON Rs.10,00,000 in FastLoan Mitra lucky draw! Pay Rs.7,800 processing fee at http://tiny-go.example.invalid/w77z within today 6 PM.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "safe_legit_te_0045",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "VD-JANFIN-S",
+    "flags": [],
+    "text": "Rs.499 credited to your JanataFin A/c XX4821 via NEFT. Ref UP77412. View details inside the official JanataFin app.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "kyc_bank_te_0077",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-JANF99",
+    "flags": [
+      "Urgency",
+      "Suspicious link"
+    ],
+    "text": "JanataFin: Last chance to verify KYC UP77412. Failure will freeze A/c XX1175 for 30 days. Verify: https://clk.example.test/kyc9",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "safe_legit_te_0142",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "email",
+    "lang": "en",
+    "sender": "updates@portal.example.invalid",
+    "flags": [],
+    "text": "Subject: Warranty Registration Complete. Your appliance serial SP48291 is registered with BazaarDirect. Keep your bill for service.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "kyc_bank_te_0061",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-NAVB99",
+    "flags": [
+      "Asks OTP/PIN",
+      "Urgency"
+    ],
+    "text": "NavBharat Bank Alert: Your netbanking password expired. Call +91-90000-00101 within midnight and verify OTP to reset.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "courier_authority_te_0061",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Impersonation",
+      "Suspicious link"
+    ],
+    "text": "Subject: Tax Refund Pending - TelecomReg Desk. Your income tax refund of Rs.12,500 is ready. Submit bank & card details at https://tax-clear.example.test/verify.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "safe_legit_te_0156",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "VD-SURPAY-S",
+    "flags": [],
+    "text": "SurakshaPay: Your UPI PIN was changed successfully on 14 Dec. If unauthorized, call 1800-000-0101 immediately.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "upi_otp_te_0038",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-KWKU99",
+    "flags": [
+      "Asks OTP/PIN",
+      "Impersonation"
+    ],
+    "text": "KwikUPI Helpline: To cancel an unauthorized Rs.1,499 request, forward the 6-digit code to +91-90000-00101 right now.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "upi_otp_te_0081",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Suspicious link",
+      "Money request"
+    ],
+    "text": "Subject: Unclaimed UPI Settlement CR51039. Approve Rs.4,999 settlement in 15 mins at http://pay-verify.example.invalid/upi.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "prize_loan_job_te_0080",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Too good to be true",
+      "Money request"
+    ],
+    "text": "Subject: Congratulation Winner CR51039! Claim Rs.75,000 from FestiveSpin by paying Rs.7,800 clearance fee today.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "upi_otp_te_0071",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-BHRP99",
+    "flags": [
+      "Money request",
+      "Urgency"
+    ],
+    "text": "BharosaPay: Pending collect of Rs.7,800 from BazaarDirect Refund Dept. Enter PIN before midnight to receive refund.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "safe_legit_te_0153",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "hinglish",
+    "sender": "VD-SAHYOG-S",
+    "flags": [],
+    "text": "Sahyog Bank: Aapke A/c XX6640 me Rs.7,800 credit hua hai (Ref TXN90218). Kisi ke saath OTP ya PIN share na karein.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "safe_legit_te_0040",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "email",
+    "lang": "en",
+    "sender": "noreply@arogyacare.example.invalid",
+    "flags": [],
+    "text": "Subject: Appointment Confirmation. Your clinic visit at ArogyaCare Pune is confirmed for 18 Dec at 11:00 AM. Carry your ID card.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "upi_otp_te_0094",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Asks OTP/PIN",
+      "Impersonation"
+    ],
+    "text": "Hello from BharosaPay Merchant Team. To activate zero-fee QR at your shop, read back the verification OTP sent now.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "prize_loan_job_te_0196",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Too good to be true",
+      "Suspicious link"
+    ],
+    "text": "Earn Rs.5,000 daily from your phone! No experience needed. Click http://tiny-go.example.invalid/w77z to join FestiveSpin private task channel.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "prize_loan_job_te_0106",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Too good to be true",
+      "Suspicious link"
+    ],
+    "text": "Earn Rs.5,000 daily from your phone! No experience needed. Click http://fast-loan.example.invalid/apply to join RozgarTask Hub private task channel.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "prize_loan_job_te_0119",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Too good to be true",
+      "Urgency"
+    ],
+    "text": "Subject: Unclaimed Prize Notification TXN90218. Rs.10,00,000 awaits you. Reply with bank account & pay Rs.25,000 courier charge.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "upi_otp_te_0057",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-SURP99",
+    "flags": [
+      "Money request",
+      "Urgency"
+    ],
+    "text": "Your SurakshaPay transaction CR51039 is stuck! Authorize Rs.1 test collect with UPI PIN at http://pay-verify.example.invalid/upi to unlock Rs.2,500.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "kyc_bank_te_0046",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "alerts@janatafin-help.example.invalid",
+    "flags": [
+      "Urgency",
+      "Asks OTP/PIN"
+    ],
+    "text": "Subject: Card Block Warning (JanataFin). Confirm your ATM PIN and CVV via http://verify-kyc.example.invalid/login within 30 minutes to retain card.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "prize_loan_job_te_0085",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Too good to be true",
+      "Suspicious link",
+      "Money request"
+    ],
+    "text": "CONGRATS! You WON Rs.5,00,000 in CashPulse lucky draw! Pay Rs.12,500 processing fee at http://fast-loan.example.invalid/apply within 2 hours.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "courier_authority_te_0102",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "alerts@swiftpost-help.example.invalid",
+    "flags": [
+      "Suspicious link",
+      "Urgency"
+    ],
+    "text": "Subject: SwiftPost Final Delivery Attempt TXN90218. Click https://tax-clear.example.test/verify within today 6 PM or package returns to sender.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "courier_authority_te_0078",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Impersonation",
+      "Urgency"
+    ],
+    "text": "TaxVerify Unit Notice: Your SIM card and Aadhaar will be disconnected in today 6 PM for cyber violation! Press 1 or call +91-90000-00219.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "safe_legit_te_0108",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "VM-INFO-S",
+    "flags": [],
+    "text": "BazaarDirect: Order TXN90218 confirmed! Paid Rs.850 online. Expected delivery in Bhopal by 18 Dec.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "safe_legit_te_0162",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "email",
+    "lang": "en",
+    "sender": "updates@portal.example.invalid",
+    "flags": [],
+    "text": "Subject: Warranty Registration Complete. Your appliance serial DL33890 is registered with BazaarDirect. Keep your bill for service.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "safe_legit_te_0129",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "VD-APNABK-S",
+    "flags": [],
+    "text": "ApnaBank Alert: OTP 482910 is for card txn of Rs.240 at ChaiCorner. Do NOT share this OTP with anyone including bank staff.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "prize_loan_job_te_0176",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Too good to be true",
+      "Money request"
+    ],
+    "text": "Subject: Work-From-Home Typing Job Approved. Earn Rs.1,500 per page. Pay Rs.1,499 software license deposit to start.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "upi_otp_te_0077",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Asks OTP/PIN",
+      "Impersonation"
+    ],
+    "text": "Namaste, NavBharat Bank UPI team se. Aapka soundbox rent wapas hoga—abhi jo OTP aaya hai woh batayein.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "prize_loan_job_te_0111",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00142",
+    "flags": [
+      "Too good to be true",
+      "Money request"
+    ],
+    "text": "HR Recruiter: Remote packaging job Rs.40,000/month! Pay Rs.12,500 registration ID fee via UPI to +91-90000-00142.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "prize_loan_job_te_0156",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00101",
+    "flags": [
+      "Too good to be true",
+      "Money request"
+    ],
+    "text": "HR Recruiter: Remote packaging job Rs.40,000/month! Pay Rs.499 registration ID fee via UPI to +91-90000-00101.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "prize_loan_job_te_0101",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Too good to be true",
+      "Urgency"
+    ],
+    "text": "Subject: Unclaimed Prize Notification TXN90218. Rs.10,00,000 awaits you. Reply with bank account & pay Rs.240 courier charge.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "impersonation_urgent_te_0002",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Impersonation",
+      "Money request"
+    ],
+    "text": "Hi Suresh, lost my wallet at Jaipur market! Can you UPI Rs.7,800 to the shopkeeper +91-90000-00455? Paying back tonight.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "safe_legit_te_0002",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "email",
+    "lang": "en",
+    "sender": "noreply@metromart.example.invalid",
+    "flags": [],
+    "text": "Subject: Warranty Registration Complete. Your appliance serial TXN90218 is registered with MetroMart. Keep your bill for service.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "prize_loan_job_te_0181",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "hinglish",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Too good to be true",
+      "Urgency"
+    ],
+    "text": "Dhamaka! BazaarDirect lucky draw me aapne Rs.75,000 jeeta hai! 2 hours me http://tiny-go.example.invalid/w77z par claim karein.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "kyc_bank_te_0119",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "alerts@nagarikbank-help.example.invalid",
+    "flags": [
+      "Suspicious link",
+      "Asks OTP/PIN"
+    ],
+    "text": "Subject: Urgent Nagarik Bank Card Upgrade. Enter your card number and OTP at http://tiny-go.example.invalid/k8x2 to avoid Rs.499 renewal fee.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "safe_legit_te_0140",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "email",
+    "lang": "en",
+    "sender": "noreply@arogyacare.example.invalid",
+    "flags": [],
+    "text": "Subject: Appointment Confirmation. Your clinic visit at ArogyaCare Indore is confirmed for 14 Dec at 11:00 AM. Carry your ID card.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "prize_loan_job_te_0052",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Too good to be true",
+      "Suspicious link"
+    ],
+    "text": "Earn Rs.5,000 daily from your phone! No experience needed. Click https://task-earn.example.test/join to join CashPulse private task channel.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "safe_legit_te_0116",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "VD-RPMINT-S",
+    "flags": [],
+    "text": "RupeeMint: Your UPI PIN was changed successfully on 18 Dec. If unauthorized, call 1800-000-0199 immediately.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "safe_legit_te_0027",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "Saved Contact",
+    "flags": [],
+    "text": "Hey, reached Indore station safely! Will drop by the shop around 5 PM after finishing the paperwork.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "safe_legit_te_0099",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "VD-APNABK-S",
+    "flags": [],
+    "text": "ApnaBank Alert: OTP 194852 is for card txn of Rs.4,999 at ChaiCorner. Do NOT share this OTP with anyone including bank staff.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "prize_loan_job_te_0044",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Too good to be true",
+      "Money request"
+    ],
+    "text": "Subject: Congratulation Winner DL33890! Claim Rs.75,000 from FastLoan Mitra by paying Rs.25,000 clearance fee today.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "prize_loan_job_te_0090",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "+91-90000-00101",
+    "flags": [
+      "Too good to be true",
+      "Urgency"
+    ],
+    "text": "Sirf aaj ke liye: FestiveSpin lottery ticket AB84921 par Rs.75,000 laga hai! Abhi call karein +91-90000-00101.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "prize_loan_job_te_0179",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Too good to be true",
+      "Money request"
+    ],
+    "text": "Subject: Congratulation Winner SP48291! Claim Rs.5,00,000 from FestiveSpin by paying Rs.850 clearance fee today.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "upi_otp_te_0109",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-KWKU99",
+    "flags": [
+      "Money request",
+      "Suspicious link"
+    ],
+    "text": "KwikUPI: You received Rs.240 cashback from DesiCart! Click https://claim-now.example.test/cashback and enter UPI PIN to credit wallet.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "safe_legit_te_0063",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "hinglish",
+    "sender": "VD-NAGRK-S",
+    "flags": [],
+    "text": "Nagarik Bank: Aapke A/c XX9034 me Rs.240 credit hua hai (Ref UP77412). Kisi ke saath OTP ya PIN share na karein.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "safe_legit_te_0112",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "email",
+    "lang": "en",
+    "sender": "updates@portal.example.invalid",
+    "flags": [],
+    "text": "Subject: Warranty Registration Complete. Your appliance serial DL33890 is registered with ChaiCorner. Keep your bill for service.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "upi_otp_te_0148",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Asks OTP/PIN",
+      "Impersonation"
+    ],
+    "text": "Hello from RupeeMint Merchant Team. To activate zero-fee QR at your shop, read back the verification OTP sent now.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "upi_otp_te_0174",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-RPMI99",
+    "flags": [
+      "Money request",
+      "Urgency"
+    ],
+    "text": "Your RupeeMint transaction TXN90218 is stuck! Authorize Rs.1 test collect with UPI PIN at http://upi-refund.example.invalid/pin to unlock Rs.850.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "upi_otp_te_0139",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Asks OTP/PIN",
+      "Impersonation"
+    ],
+    "text": "Hello from SurakshaPay Merchant Team. To activate zero-fee QR at your shop, read back the verification OTP sent now.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "upi_otp_te_0066",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-SURP99",
+    "flags": [
+      "Money request",
+      "Urgency"
+    ],
+    "text": "Your SurakshaPay transaction CR51039 is stuck! Authorize Rs.1 test collect with UPI PIN at http://pay-verify.example.invalid/upi to unlock Rs.1,499.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "safe_legit_te_0056",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "VD-SURPAY-S",
+    "flags": [],
+    "text": "SurakshaPay: Your UPI PIN was changed successfully on 14 Dec. If unauthorized, call 1800-000-0199 immediately.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "prize_loan_job_te_0031",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Too good to be true",
+      "Suspicious link",
+      "Money request"
+    ],
+    "text": "CONGRATS! You WON Rs.1,50,000 in FastLoan Mitra lucky draw! Pay Rs.7,800 processing fee at https://clk.example.test/win5 within 30 minutes.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "upi_otp_te_0126",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Suspicious link",
+      "Money request"
+    ],
+    "text": "Subject: Unclaimed UPI Settlement UP77412. Approve Rs.4,999 settlement in today 6 PM at http://upi-refund.example.invalid/pin.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "upi_otp_te_0144",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Suspicious link",
+      "Money request"
+    ],
+    "text": "Subject: Unclaimed UPI Settlement AB84921. Approve Rs.7,800 settlement in today 6 PM at http://upi-refund.example.invalid/pin.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "prize_loan_job_te_0012",
+    "source": "unseen_test",
+    "family": "prize_loan_job",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00455",
+    "flags": [
+      "Too good to be true",
+      "Money request"
+    ],
+    "text": "HR Recruiter: Remote packaging job Rs.40,000/month! Pay Rs.25,000 registration ID fee via UPI to +91-90000-00455.",
+    "reason": "Too-good-to-be-true prize, instant no-paperwork loan, or paid task scam asking for upfront processing/security fees."
+  },
+  {
+    "id": "safe_legit_te_0070",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "email",
+    "lang": "en",
+    "sender": "noreply@arogyacare.example.invalid",
+    "flags": [],
+    "text": "Subject: Appointment Confirmation. Your clinic visit at ArogyaCare Lucknow is confirmed for Monday at 11:00 AM. Carry your ID card.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "upi_otp_te_0045",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Suspicious link",
+      "Money request"
+    ],
+    "text": "Subject: Unclaimed UPI Settlement DL33890. Approve Rs.7,800 settlement in 15 mins at http://upi-refund.example.invalid/pin.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "safe_legit_te_0131",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "VD-SWFPST-S",
+    "flags": [],
+    "text": "SwiftPost: Failed delivery attempt for TXN90218 because gate was closed. Re-delivery scheduled automatically for tomorrow.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "upi_otp_te_0027",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Suspicious link",
+      "Money request"
+    ],
+    "text": "Subject: Unclaimed UPI Settlement UP77412. Approve Rs.850 settlement in today 6 PM at http://upi-refund.example.invalid/pin.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "upi_otp_te_0137",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-RPMI99",
+    "flags": [
+      "Asks OTP/PIN",
+      "Impersonation"
+    ],
+    "text": "RupeeMint Helpline: To cancel an unauthorized Rs.2,500 request, forward the 6-digit code to +91-90000-00219 right now.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "courier_authority_te_0103",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Subject: Digital Arrest Warrant Issued (CR51039). CyberCell Demo found suspicious funds. Transfer Rs.240 to RBI verification escrow today.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "safe_legit_te_0120",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "email",
+    "lang": "en",
+    "sender": "noreply@arogyacare.example.invalid",
+    "flags": [],
+    "text": "Subject: Appointment Confirmation. Your clinic visit at ArogyaCare Kochi is confirmed for Monday at 11:00 AM. Carry your ID card.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "upi_otp_te_0043",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "hinglish",
+    "sender": "AX-RPMI99",
+    "flags": [
+      "Money request",
+      "Too good to be true"
+    ],
+    "text": "RupeeMint Dhamaka Offer! Rs.1,499 seedha bank me paane ke liye https://claim-now.example.test/cashback par apna UPI PIN verify karein.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "safe_legit_te_0109",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "VD-SAHYOG-S",
+    "flags": [],
+    "text": "Sahyog Bank Alert: OTP 739204 is for card txn of Rs.2,500 at DesiCart. Do NOT share this OTP with anyone including bank staff.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "safe_legit_te_0049",
+    "source": "unseen_test",
+    "family": "safe_legit",
+    "is_scam": false,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "VD-NAVBK-S",
+    "flags": [],
+    "text": "NavBharat Bank Alert: OTP 739204 is for card txn of Rs.12,500 at ChaiCorner. Do NOT share this OTP with anyone including bank staff.",
+    "reason": "Legitimate alert or everyday message: warns never to share OTP/PIN or asks no payment/suspicious link."
+  },
+  {
+    "id": "upi_otp_te_0028",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-RPMI99",
+    "flags": [
+      "Money request",
+      "Suspicious link"
+    ],
+    "text": "RupeeMint: You received Rs.7,800 cashback from DesiCart! Click https://claim-now.example.test/cashback and enter UPI PIN to credit wallet.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "courier_authority_te_0182",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Impersonation",
+      "Suspicious link"
+    ],
+    "text": "Subject: Notice from PassportSeva Demo Compliance. Verify your PAN and Aadhaar at https://clk.example.test/dlv2 within 2 hours to avoid Rs.2,500 fine.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "impersonation_urgent_te_0192",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Subject: Re: Confidential Transfer. I am travelling out of signal range; settle Rs.1,499 invoice at http://clip-view.example.invalid/check before 15 mins.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "kyc_bank_te_0048",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-NAGR99",
+    "flags": [
+      "Asks OTP/PIN",
+      "Urgency"
+    ],
+    "text": "Nagarik Bank Fraud Desk: Unauthorized Rs.12,500 txn flagged. Share the 6-digit OTP on call to +91-90000-00101 to cancel it immediately.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "impersonation_urgent_te_0003",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Subject: Re: Confidential Transfer. I am travelling out of signal range; settle Rs.1,499 invoice at http://invoice-doc.example.invalid/pay before midnight.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "upi_otp_te_0163",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-SURP99",
+    "flags": [
+      "Money request",
+      "Suspicious link"
+    ],
+    "text": "SurakshaPay: You received Rs.25,000 cashback from KiranaFresh! Click http://tiny-go.example.invalid/u4p1 and enter UPI PIN to credit wallet.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "impersonation_urgent_te_0131",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Mom/Dad my phone fell in water, texting from friend's phone +91-90000-00388. Need Rs.2,500 urgently for college fee deadline!",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "upi_otp_te_0198",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Suspicious link",
+      "Money request"
+    ],
+    "text": "Subject: Unclaimed UPI Settlement AB84921. Approve Rs.499 settlement in midnight at http://tiny-go.example.invalid/u4p1.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "kyc_bank_te_0022",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "hinglish",
+    "sender": "AX-NAVB99",
+    "flags": [
+      "Urgency",
+      "Asks OTP/PIN"
+    ],
+    "text": "Kripya dhyan dein: NavBharat Bank account XX3509 band hone wala hai. Abhi +91-90000-00388 par call karke OTP verify karein.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "upi_otp_te_0041",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Asks OTP/PIN",
+      "Impersonation"
+    ],
+    "text": "Namaste, ApnaBank UPI team se. Aapka soundbox rent wapas hoga—abhi jo OTP aaya hai woh batayein.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "kyc_bank_te_0116",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Suspicious link"
+    ],
+    "text": "Hello from Sahyog Bank KYC Support. Your PAN link failed. Open http://tiny-go.example.invalid/k8x2 and upload details now so salary is not held.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "kyc_bank_te_0100",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "alerts@sahyogbank-help.example.invalid",
+    "flags": [
+      "Urgency",
+      "Asks OTP/PIN"
+    ],
+    "text": "Subject: Card Block Warning (Sahyog Bank). Confirm your ATM PIN and CVV via http://verify-kyc.example.invalid/login within today 6 PM to retain card.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "kyc_bank_te_0148",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "hinglish",
+    "sender": "AX-NAVB99",
+    "flags": [
+      "Urgency",
+      "Asks OTP/PIN"
+    ],
+    "text": "Kripya dhyan dein: NavBharat Bank account XX4821 band hone wala hai. Abhi +91-90000-00455 par call karke OTP verify karein.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "kyc_bank_te_0126",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-SAHY99",
+    "flags": [
+      "Suspicious link",
+      "Urgency"
+    ],
+    "text": "ALERT: Sahyog Bank account XX7218 flagged for incomplete CKYC. Complete verification in 2 hours: http://tiny-go.example.invalid/k8x2",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "impersonation_urgent_te_0141",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Mummy mera phone chori ho gaya, dost ke phone se message kar raha hoon. Turant Rs.850 bhejo ticket karwani hai!",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "kyc_bank_te_0164",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "alerts@janatafin-help.example.invalid",
+    "flags": [
+      "Suspicious link",
+      "Asks OTP/PIN"
+    ],
+    "text": "Subject: Urgent JanataFin Card Upgrade. Enter your card number and OTP at http://sec-alert.example.invalid/unlock to avoid Rs.12,500 renewal fee.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "courier_authority_te_0178",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Impersonation",
+      "Suspicious link"
+    ],
+    "text": "Subject: Tax Refund Pending - PassportSeva Demo. Your income tax refund of Rs.499 is ready. Submit bank & card details at https://clk.example.test/dlv2.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "kyc_bank_te_0162",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-NAGR99",
+    "flags": [
+      "Suspicious link",
+      "Urgency"
+    ],
+    "text": "ALERT: Nagarik Bank account XX9034 flagged for incomplete CKYC. Complete verification in today 6 PM: https://clk.example.test/kyc9",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "impersonation_urgent_te_0073",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00101",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Hello, this is your HR Lead (Neha). Stuck in an urgent client meeting and my UPI is down. Pay Rs.1,499 to this vendor number +91-90000-00101 right now!",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "kyc_bank_te_0055",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "alerts@apnabank-help.example.invalid",
+    "flags": [
+      "Urgency",
+      "Asks OTP/PIN"
+    ],
+    "text": "Subject: Card Block Warning (Sahyog Bank). Confirm your ATM PIN and CVV via https://apnabank-update.example.invalid/pan within midnight to retain card.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "courier_authority_te_0109",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Impersonation",
+      "Urgency"
+    ],
+    "text": "TelecomReg Desk: Your mobile number is flagged for spam calls and will be blocked in midnight. Verify identity at +91-90000-00142.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "kyc_bank_te_0065",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "alerts@apnabank-help.example.invalid",
+    "flags": [
+      "Suspicious link",
+      "Asks OTP/PIN"
+    ],
+    "text": "Subject: Urgent ApnaBank Card Upgrade. Enter your card number and OTP at http://verify-kyc.example.invalid/login to avoid Rs.4,999 renewal fee.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "impersonation_urgent_te_0128",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Impersonation",
+      "Money request"
+    ],
+    "text": "Hi Vikram, lost my wallet at Bhopal market! Can you UPI Rs.1,499 to the shopkeeper +91-90000-00388? Paying back tonight.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "impersonation_urgent_te_0173",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Impersonation",
+      "Money request"
+    ],
+    "text": "Hi Rohan, lost my wallet at Kochi market! Can you UPI Rs.25,000 to the shopkeeper +91-90000-00455? Paying back tonight.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "upi_otp_te_0016",
+    "source": "unseen_test",
+    "family": "upi_otp",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "hinglish",
+    "sender": "AX-KWKU99",
+    "flags": [
+      "Money request",
+      "Too good to be true"
+    ],
+    "text": "KwikUPI Dhamaka Offer! Rs.2,500 seedha bank me paane ke liye http://pay-verify.example.invalid/upi par apna UPI PIN verify karein.",
+    "reason": "UPI/OTP trap: entering your UPI PIN or sharing an SMS OTP always sends money or gives away access—never receives funds."
+  },
+  {
+    "id": "courier_authority_te_0161",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Urgency"
+    ],
+    "text": "This is Inspector from TaxVerify Unit Kochi. Your Aadhaar was used in a parcel containing banned items. Do not tell anyone; verify now.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "kyc_bank_te_0125",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Suspicious link"
+    ],
+    "text": "Hello from Nagarik Bank KYC Support. Your PAN link failed. Open https://apnabank-update.example.invalid/pan and upload details now so salary is not held.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "impersonation_urgent_te_0082",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00219",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Hello, this is your Chacha (Aarav). Stuck in an urgent client meeting and my UPI is down. Pay Rs.12,500 to this vendor number +91-90000-00219 right now!",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "courier_authority_te_0133",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Impersonation",
+      "Suspicious link"
+    ],
+    "text": "Subject: Tax Refund Pending - TelecomReg Desk. Your income tax refund of Rs.4,999 is ready. Submit bank & card details at https://customs-pay.example.test/parcel.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "kyc_bank_te_0054",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-NAVB99",
+    "flags": [
+      "Suspicious link",
+      "Urgency"
+    ],
+    "text": "ALERT: NavBharat Bank account XX4821 flagged for incomplete CKYC. Complete verification in 2 hours: http://sec-alert.example.invalid/unlock",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "kyc_bank_te_0051",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-JANF99",
+    "flags": [
+      "Urgency",
+      "Suspicious link"
+    ],
+    "text": "FINAL REMINDER from JanataFin: Account XX6640 frozen at midnight unless e-KYC form is submitted at http://sec-alert.example.invalid/unlock.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "kyc_bank_te_0110",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "alerts@apnabank-help.example.invalid",
+    "flags": [
+      "Suspicious link",
+      "Asks OTP/PIN"
+    ],
+    "text": "Subject: Urgent ApnaBank Card Upgrade. Enter your card number and OTP at http://verify-kyc.example.invalid/login to avoid Rs.850 renewal fee.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "impersonation_urgent_te_0138",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Subject: Re: Confidential Transfer. I am travelling out of signal range; settle Rs.240 invoice at https://vote-poll.example.test/signin before 2 hours.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "courier_authority_te_0001",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Impersonation",
+      "Urgency"
+    ],
+    "text": "CyberCell Demo: Your mobile number is flagged for spam calls and will be blocked in midnight. Verify identity at +91-90000-00142.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "courier_authority_te_0063",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-VAYU99",
+    "flags": [
+      "Urgency",
+      "Money request"
+    ],
+    "text": "VayuNet Final Warning: Your electricity meter will be cut tonight at 9 PM due to unpaid bill SP48291! Call officer +91-90000-00142 immediately.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "impersonation_urgent_te_0152",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Asks OTP/PIN"
+    ],
+    "text": "Hi! I am Vikram's cousin. Need to verify our family group vote—please share the 6-digit SMS code you just received.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "impersonation_urgent_te_0168",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Mummy mera phone chori ho gaya, dost ke phone se message kar raha hoon. Turant Rs.25,000 bhejo ticket karwani hai!",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "courier_authority_te_0140",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-JVNG99",
+    "flags": [
+      "Suspicious link",
+      "Money request"
+    ],
+    "text": "JeevanGas: Smart meter recharge failed! Top up Rs.7,800 immediately via http://parcel-fee.example.invalid/address or power shuts off in today 6 PM.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "kyc_bank_te_0135",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-APNA99",
+    "flags": [
+      "Suspicious link",
+      "Urgency"
+    ],
+    "text": "ALERT: ApnaBank account XX1175 flagged for incomplete CKYC. Complete verification in 30 minutes: https://apnabank-update.example.invalid/pan",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "impersonation_urgent_te_0149",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Mom/Dad my phone fell in water, texting from friend's phone +91-90000-00388. Need Rs.12,500 urgently for college fee deadline!",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "courier_authority_te_0154",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Impersonation",
+      "Urgency"
+    ],
+    "text": "CyberCell Demo: Your mobile number is flagged for spam calls and will be blocked in 30 minutes. Verify identity at +91-90000-00388.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "kyc_bank_te_0073",
+    "source": "unseen_test",
+    "family": "kyc_bank",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "alerts@nagarikbank-help.example.invalid",
+    "flags": [
+      "Urgency",
+      "Asks OTP/PIN"
+    ],
+    "text": "Subject: Card Block Warning (Nagarik Bank). Confirm your ATM PIN and CVV via http://tiny-go.example.invalid/k8x2 within 30 minutes to retain card.",
+    "reason": "Fake bank/KYC urgency claiming your account or card will freeze unless you click a link or share OTP/PIN."
+  },
+  {
+    "id": "impersonation_urgent_te_0188",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Asks OTP/PIN"
+    ],
+    "text": "Hi! I am Kavita's cousin. Need to verify our family group vote—please share the 6-digit SMS code you just received.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "impersonation_urgent_te_0189",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00455",
+    "flags": [
+      "Impersonation",
+      "Money request"
+    ],
+    "text": "Hey! Can you lend me Rs.499 for midnight? My salary got delayed till Monday—send to this alternate UPI +91-90000-00455.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "courier_authority_te_0039",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "alerts@dakexpress-help.example.invalid",
+    "flags": [
+      "Suspicious link",
+      "Urgency"
+    ],
+    "text": "Subject: DakExpress Final Delivery Attempt AB84921. Click https://tax-clear.example.test/verify within today 6 PM or package returns to sender.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "courier_authority_te_0117",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "AX-BIJL99",
+    "flags": [
+      "Urgency",
+      "Money request"
+    ],
+    "text": "BijliBoard Final Warning: Your electricity meter will be cut tonight at 9 PM due to unpaid bill UP77412! Call officer +91-90000-00101 immediately.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "impersonation_urgent_te_0117",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00455",
+    "flags": [
+      "Impersonation",
+      "Money request"
+    ],
+    "text": "Hey! Can you lend me Rs.7,800 for 15 mins? My salary got delayed till Monday—send to this alternate UPI +91-90000-00455.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "impersonation_urgent_te_0007",
+    "source": "unseen_test",
+    "family": "impersonation_urgent",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Hi Kavita, this is my new number! I lost my wallet in Indore, please send Rs.499 urgently via UPI and I will return it tonight.",
+    "reason": "Impersonates a friend, relative, or boss from a 'new number' pushing urgent money transfers or OTP forwarding."
+  },
+  {
+    "id": "courier_authority_te_0199",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "sms",
+    "lang": "en",
+    "sender": "+91-90000-00871",
+    "flags": [
+      "Impersonation",
+      "Urgency"
+    ],
+    "text": "TaxVerify Unit: Your mobile number is flagged for spam calls and will be blocked in 2 hours. Verify identity at +91-90000-00101.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "courier_authority_te_0160",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Impersonation",
+      "Suspicious link"
+    ],
+    "text": "Subject: Tax Refund Pending - PassportSeva Demo. Your income tax refund of Rs.240 is ready. Submit bank & card details at https://clk.example.test/dlv2.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "courier_authority_te_0053",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "whatsapp",
+    "lang": "en",
+    "sender": "+91-90000-00912",
+    "flags": [
+      "Impersonation",
+      "Urgency"
+    ],
+    "text": "This is Inspector from TelecomReg Desk Indore. Your Aadhaar was used in a parcel containing banned items. Do not tell anyone; verify now.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  },
+  {
+    "id": "courier_authority_te_0175",
+    "source": "unseen_test",
+    "family": "courier_authority",
+    "is_scam": true,
+    "channel": "email",
+    "lang": "en",
+    "sender": "desk@notice.example.invalid",
+    "flags": [
+      "Impersonation",
+      "Urgency",
+      "Money request"
+    ],
+    "text": "Subject: Digital Arrest Warrant Issued (CR51039). TaxVerify Unit found suspicious funds. Transfer Rs.499 to RBI verification escrow today.",
+    "reason": "Impersonates courier, utility, or officials with fake parcel holds, cutoff threats, or 'digital arrest' bonds."
+  }
+]

@@ -5,16 +5,16 @@
 - Scaffolded `phishing-ground/`, Vite (`base: './'`), dark placeholder UI, `docs/PLAN.md`, `.gitignore`, git init & commit `2b31cd9`.
 
 ## P1: Data + Model + Parity (Completed)
-- Built synthetic template bank (`data/templates.py`: 275 fictional templates across 6 classes, >=45/class; 0 real brands, 0 working URLs) and generator (`data/generator.py`).
-- Generated `data/train.jsonl` (4,800 msgs across 220 templates) and `data/test.jsonl` (1,200 msgs across 55 unseen templates, 0 template overlap), plus 60 hand-written messages in `data/wild_eval.json`.
-- Implemented bit-identical UTF-8 FNV-1a 32-bit 8192-bucket hashing (`w:` 1-2 grams + `c:` 3-4 grams, `log1p`, L2-normalized `float32`) in `training/features.py` and `src/ai/features.js`.
-- Verified Python & JS parity (`training/test_parity.py`, `training/test_parity.mjs`): both PASS with `max_diff = 0.00e+00`.
-- Trained `MLPClassifier(hidden_layer_sizes=(64,), alpha=0.1)` with 4x `safe_legit` balancing and exported `public/models/scam_detector.onnx` (`2,099,889` bytes, pure core `ai.onnx` ops, `zipmap=False`, dynamic batch; `sklearn vs ONNX max prob diff = 2.98e-07`).
-- Recorded metrics in `eval/results.json`:
-  - Unseen-template test (`n=1200`): 6-class Acc `0.9283`, Macro-F1 `0.9277`, Binary Acc `0.9650`, Legit FPR `0.0000`, Scam Evasion (`m=0`) `0.0420`.
-  - Hand-written wild eval (`n=60`): 6-class Acc `0.9833`, Macro-F1 `0.9833`, Binary Acc `1.0000`, Legit FPR `0.0000`, Scam Evasion (`m=0`) `0.0000`.
+- Built 275 fictional templates across 6 classes (`data/templates.py`), generated `data/train.jsonl` (4,800) + `data/test.jsonl` (1,200, 0 template overlap), and authored 60 hand-written messages in `data/wild_eval.json`.
+- Verified Python & JS FNV-1a 8192-bucket parity (`max_diff = 0.00e+00`).
+- Trained `MLPClassifier` and exported pure core-`ai.onnx` `public/models/scam_detector.onnx` (`2,099,889` bytes, `sklearn vs ONNX max prob diff = 2.98e-07`); logged evaluation in `eval/results.json`. Commit `513d166`.
 
-## Next: P2 Game Core (MUST)
-- Install `onnxruntime-web` and serve local `.wasm` + `.mjs` files from `public/ort/` (zero CDN requests).
-- Build `src/ai/scorer.js` with `performance.now()` latency tracking and batched word-occlusion explanation for Scan.
-- Build Suraksha Desk inbox UI, levels 1–3, SAFE/SCAM + flag chips, scoring, savings meter, and adaptive family sampler.
+## P2: Game Core — MUST (Completed)
+- Installed `onnxruntime-web@1.31.1` and added `scripts/stage-ort.mjs` (`postinstall`, `predev`, `prebuild`) so `ort-wasm-simd-threaded.mjs` and `.wasm` are served locally from `public/ort/` with zero CDN calls.
+- Implemented `src/ai/scorer.js` (`OnDeviceScorer`) with `performance.now()` latency tracking (`last`, `p50`, `p95`) and single-call batched word-occlusion explanations (`explainWithOcclusion`).
+- Built `src/data/game_messages.json` (204 curated unseen-template + wild messages), `src/game/levels.js` (Levels 1–3: Meera Devi, Aarav Verma, Ramesh Gupta), `src/game/sampler.js` (adaptive softmax family sampler), and `src/game/scoring.js`.
+- Built Suraksha Desk accessible dark UI (`index.html`, `src/style.css`, `src/main.js`) with phone-inbox cards, `SAFE [S]` / `SCAM [F]`, up to 2 red-flag chips (`1`–`6`), savings meter, per-message timer toggle, and 3 AI Co-pilot Scans per level.
+- Verified `npm run build` (`dist/` built cleanly in `1.57s`) and `node training/test_game_core.mjs` (`204` messages, adaptive sampler `p_upi=0.709 > p_kyc=0.041`, `0` external URLs).
+
+## Next: P2.5 Deploy v0
+- Provide step-by-step free static deploy instructions (Netlify / GitHub Pages) and a post-deploy verification checklist for WASM + ONNX assets on the live URL.

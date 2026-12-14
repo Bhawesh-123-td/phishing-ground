@@ -4,11 +4,18 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "stage:ort": "node scripts/stage-ort.mjs",
+    "postinstall": "node scripts/stage-ort.mjs",
+    "predev": "node scripts/stage-ort.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/stage-ort.mjs",
     "build": "vite build",
     "preview": "vite preview"
   },
   "devDependencies": {
     "vite": "^6.3.5"
+  },
+  "dependencies": {
+    "onnxruntime-web": "^1.31.1"
   }
 }

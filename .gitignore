@@ -17,3 +17,6 @@ Thumbs.db
 
 # Temporary OpenVINO / model scratch artifacts (keep final exported ONNX & benchmarks)
 *.tmp
+
+# Staged from node_modules/onnxruntime-web/dist via predev/prebuild/postinstall
+public/ort/

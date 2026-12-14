@@ -1,0 +1,143 @@
+/**
+ * Deterministic unit test for P2 Game Core:
+ * - Validates game_messages.json integrity & fictional-only URLs
+ * - Verifies adaptive softmax family sampler shifts weight toward weak families
+ * - Verifies scoring, streak multipliers, missed-scam loss, and false-alarm penalty
+ * - Verifies zero external CDN URLs in frontend source files
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { LEVELS, RED_FLAGS } from '../src/game/levels.js';
+import {
+  computeFamilyProbabilities,
+  createFamilyStats,
+  generateSafeSlots,
+  pickNextMessage,
+  recordFamilyOutcome,
+} from '../src/game/sampler.js';
+import { evaluateAnswer } from '../src/game/scoring.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(__dirname, '..');
+
+const bank = JSON.parse(fs.readFileSync(path.join(root, 'src', 'data', 'game_messages.json'), 'utf-8'));
+if (bank.length < 150) {
+  throw new Error(`Expected >= 150 curated game messages, got ${bank.length}`);
+}
+
+for (const msg of bank) {
+  const urls = msg.text.match(/https?:\/\/[^\s,;]+/gi) || [];
+  for (const u of urls) {
+    if (!u.includes('.example.invalid') && !u.includes('.example.test')) {
+      throw new Error(`Non-fictional URL in game bank (${msg.id}): ${u}`);
+    }
+  }
+  for (const f of msg.flags) {
+    if (!RED_FLAGS.includes(f)) {
+      throw new Error(`Unknown red flag ${f} in ${msg.id}`);
+    }
+  }
+}
+
+// Adaptive sampler check: errors on upi_otp must raise upi_otp probability above kyc_bank in Level 3
+const stats = createFamilyStats();
+recordFamilyOutcome(stats, 'kyc_bank', true);
+recordFamilyOutcome(stats, 'kyc_bank', true);
+recordFamilyOutcome(stats, 'upi_otp', false);
+recordFamilyOutcome(stats, 'upi_otp', false);
+
+const lv3 = LEVELS[2];
+const dist = computeFamilyProbabilities(stats, lv3.activeScamFamilies, lv3.primaryFamily);
+const pUpi = dist.find((d) => d.family === 'upi_otp').prob;
+const pKyc = dist.find((d) => d.family === 'kyc_bank').prob;
+if (!(pUpi > pKyc)) {
+  throw new Error(`Expected adaptive sampler p(upi_otp)=${pUpi} > p(kyc_bank)=${pKyc}`);
+}
+
+// Simulate a full 10-message Level 1 round
+const lv1 = LEVELS[0];
+const usedIds = new Set();
+const safeSlots = generateSafeSlots(lv1.roundSize, lv1.safeCount);
+if (safeSlots.size !== lv1.safeCount) {
+  throw new Error(`Expected ${lv1.safeCount} safe slots, got ${safeSlots.size}`);
+}
+
+let score = 0;
+let streak = 0;
+let savings = lv1.startingSavings;
+for (let i = 0; i < lv1.roundSize; i += 1) {
+  const { message } = pickNextMessage({
+    bank,
+    usedIds,
+    level: lv1,
+    slotIndex: i,
+    safeSlots,
+    familyStats: stats,
+  });
+  const choice = message.is_scam ? 'scam' : 'safe';
+  const res = evaluateAnswer({
+    message,
+    choice,
+    selectedFlags: message.flags.slice(0, 2),
+    level: lv1,
+    streak,
+    timedBonusOk: true,
+  });
+  if (!res.verdictCorrect || res.savingsDelta !== 0) {
+    throw new Error(`Unexpected penalty on correct answer at slot ${i}`);
+  }
+  score += res.pointsDelta;
+  streak = res.nextStreak;
+}
+if (usedIds.size !== lv1.roundSize || savings !== lv1.startingSavings || score <= 1000) {
+  throw new Error(`Unexpected round totals: unique=${usedIds.size}, savings=${savings}, score=${score}`);
+}
+
+// Check missed scam & false alarm penalties
+const sampleScam = bank.find((m) => m.is_scam);
+const missed = evaluateAnswer({
+  message: sampleScam,
+  choice: 'safe',
+  selectedFlags: [],
+  level: lv1,
+  streak: 4,
+  timedBonusOk: true,
+});
+if (missed.outcome !== 'missed_scam' || missed.savingsDelta !== -lv1.scamPenalty || missed.nextStreak !== 0) {
+  throw new Error(`Missed scam evaluation failed: ${JSON.stringify(missed)}`);
+}
+
+const sampleSafe = bank.find((m) => !m.is_scam);
+const falseAlarm = evaluateAnswer({
+  message: sampleSafe,
+  choice: 'scam',
+  selectedFlags: ['Urgency'],
+  level: lv1,
+  streak: 3,
+  timedBonusOk: true,
+});
+if (falseAlarm.outcome !== 'false_alarm' || falseAlarm.savingsDelta !== -lv1.falseAlarmPenalty) {
+  throw new Error(`False alarm evaluation failed: ${JSON.stringify(falseAlarm)}`);
+}
+
+// Check frontend source files for zero external http(s) CDN URLs
+const uiFiles = [
+  'index.html',
+  'src/style.css',
+  'src/main.js',
+  'src/ai/scorer.js',
+  'src/ai/features.js',
+];
+for (const rel of uiFiles) {
+  const content = fs.readFileSync(path.join(root, rel), 'utf-8');
+  const extUrls = content.match(/https?:\/\/[^\s'"`)]+/gi) || [];
+  if (extUrls.length > 0) {
+    throw new Error(`External URL found in ${rel}: ${extUrls.join(', ')}`);
+  }
+}
+
+console.log(
+  `P2 Game Core unit checks PASS (${bank.length} messages, p_upi=${pUpi.toFixed(3)} > p_kyc=${pKyc.toFixed(3)}, simulated L1 score=${score}, 0 external URLs)`,
+);
