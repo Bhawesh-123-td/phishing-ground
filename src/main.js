@@ -1,6 +1,17 @@
 import './style.css';
 import MESSAGE_BANK from './data/game_messages.json';
 import { FAMILY_LABELS, LEVELS, RED_FLAGS } from './game/levels.js';
+import { getBossStageForSlot, getMissionProfile } from './game/campaign.js';
+import { computeAnalystRank, computeMissionStars } from './game/stars.js';
+import {
+  getTotalStars,
+  isLevelUnlocked,
+  loadSave,
+  recordMissionRun,
+  resetCampaignData,
+  saveProgress,
+} from './game/persistence.js';
+import { discoverCluesForSource, extractMessageClues } from './game/evidence.js';
 import {
   createFamilyStats,
   generateSafeSlots,
@@ -10,18 +21,23 @@ import {
 import { evaluateAnswer, formatRupees, streakMultiplier } from './game/scoring.js';
 import { mutateMessage, updateMutationIntensity } from './game/mutator.js';
 import {
+  getAudioSettings,
   isMuted,
   playCorrect,
+  playEvidenceFound,
   playIntroCue,
   playKeyTap,
   playLampClick,
   playLevelClear,
+  playLevelUnlock,
   playPaper,
   playPhoneBuzz,
   playPing,
   playScan,
   playStamp,
+  playStarEarn,
   playWrong,
+  setAudioSettings,
   setMuted,
   startAmbient,
 } from './game/sfx.js';
@@ -29,6 +45,8 @@ import { OnDeviceScorer } from './ai/scorer.js';
 import { loadBenchmarksJson, renderUnderTheHoodPanel } from './ui/under_the_hood.js';
 import { renderLearnCard, renderSkillReportScreen } from './ui/skill_report.js';
 import { renderHappyCitizenSvg } from './ui/desk_art.js';
+import { renderCampaignMapHtml } from './ui/campaign_map.js';
+import { renderMissionBriefingHtml } from './ui/mission_briefing.js';
 import {
   hasSeenIntro,
   mountCinematicStage,
@@ -54,23 +72,33 @@ const HAPPY_QUOTES = [
 
 const scorer = new OnDeviceScorer();
 
+const initialSave = loadSave();
+
 const state = {
-  screen: 'black', // 'black' | 'intro' | 'play' | 'level_end' | 'skill_report'
-  introStep: 0,
+  screen: 'black', // 'black' | 'intro' | 'map' | 'briefing' | 'play' | 'level_end' | 'skill_report'
+  save: initialSave,
+  selectedWorldId: 1,
+  selectedLevelId: initialSave.unlockedLevel || 1,
+  newlyUnlockedLevelId: null,
+  mapNotice: '',
+  showProfileModal: false,
   chosenStance: null, // 'instinct' | 'hybrid' | null
   casePhase: 'arriving', // 'arriving' | 'inspecting' | 'resolved'
   inspectorOpen: false,
   inspectedSender: false,
   inspectedLinks: false,
   showDossier: false,
+  showNotebook: false,
   showSettings: false,
+  confirmResetCampaign: false,
   paused: false,
 
   levelIndex: 0,
   score: 0,
   streak: 0,
   bestStreak: 0,
-  timerEnabled: true,
+  timerEnabled: initialSave.settings.timerEnabled,
+  reducedMotion: initialSave.settings.reducedMotion,
   secondsLeft: LEVELS[0].secondsPerMessage,
   timerExpired: false,
   soundMuted: false,
@@ -89,6 +117,10 @@ const state = {
 
   savings: LEVELS[0].startingSavings,
   scansLeft: LEVELS[0].scanBudget,
+  aiScansThisRound: 0,
+  roundEvidenceLog: [],
+  currentClues: [],
+  currentCluesFoundIds: [],
   messageIndex: 0,
   currentMessage: null,
   currentDisplayText: '',
@@ -101,6 +133,7 @@ const state = {
   roundHistory: [],
   allHistory: [],
   samplerInfo: null,
+  lastRunResult: null,
 
   modelStatus: 'loading', // 'loading' | 'ready' | 'error'
   modelError: null,
@@ -127,10 +160,16 @@ function stopTimer() {
   }
 }
 
+function getEffectiveSecondsPerMessage(level) {
+  const profile = getMissionProfile(level.id);
+  return profile.speedSecondsOverride || level.secondsPerMessage;
+}
+
 function startTimer() {
   stopTimer();
   const level = LEVELS[state.levelIndex];
-  state.secondsLeft = level.secondsPerMessage;
+  const secLimit = getEffectiveSecondsPerMessage(level);
+  state.secondsLeft = secLimit;
   state.timerExpired = false;
   if (
     !state.timerEnabled ||
@@ -149,6 +188,7 @@ function startTimer() {
       !state.timerEnabled ||
       state.showSettings ||
       state.showDossier ||
+      state.showNotebook ||
       state.paused
     ) {
       return;
@@ -167,8 +207,9 @@ function updateTimerDom() {
   const fill = document.getElementById('timer-fill');
   const label = document.getElementById('timer-label');
   const level = LEVELS[state.levelIndex];
+  const secLimit = getEffectiveSecondsPerMessage(level);
   if (fill) {
-    const pct = Math.max(0, Math.round((state.secondsLeft / level.secondsPerMessage) * 100));
+    const pct = Math.max(0, Math.round((state.secondsLeft / secLimit) * 100));
     fill.style.width = `${pct}%`;
     fill.classList.toggle('urgent', state.secondsLeft <= 6);
   }
@@ -219,6 +260,7 @@ function analyzeMessageIndicators(msg, displayText) {
 
 function loadNextMessage(playSound = true) {
   const level = LEVELS[state.levelIndex];
+  const profile = getMissionProfile(level.id);
   const picked = pickNextMessage({
     bank: MESSAGE_BANK,
     usedIds: state.usedIds,
@@ -227,12 +269,31 @@ function loadNextMessage(playSound = true) {
     safeSlots: state.safeSlots,
     familyStats: state.familyStats,
   });
-  state.currentMessage = picked.message;
-  const mutated = mutateMessage(picked.message.text, state.mutationIntensity, {
-    isScam: picked.message.is_scam,
+
+  // In Level 5 Boss Multi-Channel Campaign, prefer stage-matched channel when an unused card exists
+  let chosenMsg = picked.message;
+  if (profile.isBoss) {
+    const stage = getBossStageForSlot(state.messageIndex);
+    const channelMatch = MESSAGE_BANK.find(
+      (m) =>
+        m.family === picked.sampledFamily &&
+        m.channel === stage.preferredChannel &&
+        !state.usedIds.has(m.id),
+    );
+    if (channelMatch) {
+      state.usedIds.add(channelMatch.id);
+      chosenMsg = channelMatch;
+    }
+  }
+
+  state.currentMessage = chosenMsg;
+  const mutated = mutateMessage(chosenMsg.text, state.mutationIntensity, {
+    isScam: chosenMsg.is_scam,
   });
   state.currentDisplayText = mutated.text;
   state.currentMutations = mutated.applied;
+  state.currentClues = extractMessageClues(chosenMsg, state.currentDisplayText);
+  state.currentCluesFoundIds = [];
   state.casePhase = 'arriving';
   state.inspectorOpen = false;
   state.inspectedSender = false;
@@ -246,7 +307,7 @@ function loadNextMessage(playSound = true) {
   state.animateNewMsg = false;
   state.animateStamp = false;
 
-  const isEmail = picked.message.channel === 'email';
+  const isEmail = chosenMsg.channel === 'email';
   state.analystLine = `Alert ${state.messageIndex + 1}/${level.roundSize} arrived for ${level.personaName}. Click the Laptop on the desk to open options, or click the Lamp for Settings.`;
 
   stopTimer();
@@ -284,6 +345,45 @@ function handleLaptopClick() {
 
 let introStarting = false;
 
+function openCampaignMap(focusLevelId = null) {
+  stopCinematicLoop();
+  stopTimer();
+  state.paused = false;
+  state.showSettings = false;
+  state.showDossier = false;
+  state.showNotebook = false;
+  state.confirmResetCampaign = false;
+  state.mapNotice = '';
+  state.selectedWorldId = 1;
+  state.selectedLevelId =
+    focusLevelId ||
+    Math.min(5, Math.max(1, state.save.unlockedLevel || 1));
+  state.screen = 'map';
+  render();
+}
+
+function openMissionBriefing(levelId) {
+  if (!isLevelUnlocked(state.save, levelId)) {
+    state.selectedLevelId = levelId;
+    state.mapNotice = `Case 0${levelId} is locked. Clear Case 0${levelId - 1} with at least 1★ to unlock it.`;
+    playWrong();
+    render();
+    return;
+  }
+  stopCinematicLoop();
+  stopTimer();
+  state.mapNotice = '';
+  state.selectedLevelId = levelId;
+  state.levelIndex = levelId - 1;
+  state.showSettings = false;
+  state.showDossier = false;
+  state.showNotebook = false;
+  state.paused = false;
+  state.screen = 'briefing';
+  playPaper();
+  render();
+}
+
 function launchCinematicIntro() {
   stopCinematicLoop();
   stopTimer();
@@ -291,6 +391,8 @@ function launchCinematicIntro() {
   state.paused = false;
   state.showSettings = false;
   state.showDossier = false;
+  state.showNotebook = false;
+  state.showProfileModal = false;
   state.screen = 'intro';
   const root = document.getElementById('app');
   if (!root) return;
@@ -306,8 +408,7 @@ function launchCinematicIntro() {
     },
     onComplete: () => {
       introStarting = false;
-      state.deskJustEntered = true;
-      startLevel(0);
+      openCampaignMap();
     },
   });
 }
@@ -336,12 +437,20 @@ function startLevel(idx) {
   stopTimer();
   state.showSettings = false;
   state.showDossier = false;
+  state.showNotebook = false;
+  state.showProfileModal = false;
   state.paused = false;
+  state.deskJustEntered = true;
   state.levelIndex = idx;
   const level = LEVELS[idx];
+  state.selectedLevelId = level.id;
   state.screen = 'play';
   state.savings = level.startingSavings;
   state.scansLeft = level.scanBudget;
+  state.aiScansThisRound = 0;
+  state.roundEvidenceLog = [];
+  state.lastRunResult = null;
+  state.newlyUnlockedLevelId = null;
   state.messageIndex = 0;
   state.roundHistory = [];
   state.mutationIntensity = Math.max(level.baseMutation, state.mutationIntensity * 0.85);
@@ -445,13 +554,106 @@ function submitVerdict(choice) {
   render();
 }
 
+function discoverEvidence(source) {
+  if (state.screen !== 'play' || !state.currentMessage) return;
+  if (source === 'sender') state.inspectedSender = true;
+  if (source === 'links') state.inspectedLinks = true;
+
+  const newlyFound = discoverCluesForSource(
+    state.currentClues,
+    state.currentCluesFoundIds,
+    source,
+  );
+  if (newlyFound.length > 0) {
+    for (const c of newlyFound) {
+      state.currentCluesFoundIds.push(c.id);
+      state.roundEvidenceLog.push({ ...c, messageIndex: state.messageIndex + 1 });
+    }
+    if (!state.feedback) {
+      state.score += newlyFound.length * 15;
+    }
+    playEvidenceFound();
+    state.analystLine = `Logged ${newlyFound.length} new forensic clue${newlyFound.length > 1 ? 's' : ''} in your Evidence Notebook (+${newlyFound.length * 15} pts).`;
+  } else {
+    playKeyTap();
+  }
+  render();
+}
+
+function finalizeMissionRound() {
+  const level = LEVELS[state.levelIndex];
+  const profile = getMissionProfile(level.id);
+  const totalCount = state.roundHistory.length;
+  const correctCount = state.roundHistory.filter((r) => r.result.verdictCorrect).length;
+  const missedScams = state.roundHistory.filter((r) => r.result.outcome === 'missed_scam').length;
+
+  let truthFlagsTotal = 0;
+  let matchedFlagsTotal = 0;
+  for (const r of state.roundHistory) {
+    if (r.message.is_scam) {
+      truthFlagsTotal += Math.min(2, r.message.flags.length);
+      matchedFlagsTotal += r.result.matchedFlags.length;
+    }
+  }
+  const flagRecall = truthFlagsTotal > 0 ? matchedFlagsTotal / truthFlagsTotal : 1;
+  const survived = state.savings > 0;
+  const evidenceDiscovered = state.roundEvidenceLog.length;
+
+  const starEval = computeMissionStars({
+    survived,
+    correctCount,
+    totalCount,
+    missedScams,
+    evidenceDiscovered,
+    flagRecall,
+  });
+
+  const runSummary = {
+    stars: starEval.stars,
+    score: state.score,
+    accuracy: starEval.accuracy,
+    survived,
+    correctCount,
+    totalCount,
+    missedScams,
+    evidenceDiscovered,
+    aiScansUsed: state.aiScansThisRound,
+    peakMutation: state.peakMutation,
+  };
+
+  const { newlyUnlockedLevelId, newAchievements } = recordMissionRun(
+    state.save,
+    level.id,
+    runSummary,
+  );
+  const rankInfo = computeAnalystRank(getTotalStars(state.save));
+  state.newlyUnlockedLevelId = newlyUnlockedLevelId;
+  state.lastRunResult = {
+    starEval,
+    newlyUnlockedLevelId,
+    newAchievements,
+    profile,
+    rankInfo,
+  };
+
+  if (starEval.stars >= 1) {
+    playLevelClear();
+    for (let s = 1; s <= starEval.stars; s += 1) {
+      window.setTimeout(() => playStarEarn(s), s * 160);
+    }
+    if (newlyUnlockedLevelId) {
+      window.setTimeout(() => playLevelUnlock(), 680);
+    }
+  }
+}
+
 function advanceMessage() {
   if (!state.feedback) return;
   const level = LEVELS[state.levelIndex];
   if (state.savings <= 0 || state.messageIndex + 1 >= level.roundSize) {
     stopTimer();
+    finalizeMissionRound();
     state.screen = 'level_end';
-    if (state.savings > 0) playLevelClear();
     render();
     return;
   }
@@ -485,6 +687,7 @@ async function runCoPilotScan() {
     }
     const out = await scorer.explainWithOcclusion(state.currentDisplayText);
     state.scansLeft -= 1;
+    state.aiScansThisRound += 1;
     state.scanOutput = out;
     state.latencyStats = out.stats;
     const pct = Math.round(out.scamRisk * 100);
@@ -641,6 +844,16 @@ function renderDeskHotspots() {
 
     <button
       type="button"
+      id="hit-notebook-btn"
+      class="desk-hit hit-notebook"
+      aria-label="Evidence Notebook — View collected forensic clues"
+      title="View discovered forensic evidence (${state.roundEvidenceLog.length})"
+    >
+      📓 Notebook (${state.roundEvidenceLog.length})
+    </button>
+
+    <button
+      type="button"
       id="hit-dossier-btn"
       class="desk-hit hit-dossier"
       aria-label="Case File — Open citizen dossier and safety guide"
@@ -657,6 +870,9 @@ function renderDeskHotspots() {
       <button type="button" id="mob-mouse-btn" class="desk-mobile-pill" ${scanDisabled ? 'disabled' : ''}>
         🖱️ AI Scan (${state.scansLeft})
       </button>
+      <button type="button" id="mob-notebook-btn" class="desk-mobile-pill">
+        📓 Notebook (${state.roundEvidenceLog.length})
+      </button>
       <button type="button" id="mob-dossier-btn" class="desk-mobile-pill">
         📁 ${escapeHtml(level.personaName.split(' ')[0])}
       </button>
@@ -667,6 +883,8 @@ function renderDeskHotspots() {
 function renderInspectorWindow() {
   if (!state.inspectorOpen || state.casePhase === 'arriving' || !state.currentMessage) return '';
   const level = LEVELS[state.levelIndex];
+  const profile = getMissionProfile(level.id);
+  const secLimit = getEffectiveSecondsPerMessage(level);
   const msg = state.currentMessage;
   const ch = CHANNEL_META[msg.channel] || CHANNEL_META.sms;
   const locked = Boolean(state.feedback);
@@ -674,9 +892,20 @@ function renderInspectorWindow() {
     state.scanning || state.scansLeft <= 0 || locked || state.modelStatus === 'error';
   const indicators = analyzeMessageIndicators(msg, state.currentDisplayText);
 
+  const missionRibbon = profile.isBoss
+    ? (() => {
+        const st = getBossStageForSlot(state.messageIndex);
+        return `<div class="boss-stage-banner"><strong>🔥 ${escapeHtml(st.label)}</strong><span>${escapeHtml(st.brief)}</span></div>`;
+      })()
+    : profile.type === 'speed'
+      ? `<div class="boss-stage-banner" style="background:rgba(30,27,75,0.72);border-color:rgba(125,211,252,0.55);color:#bae6fd;"><strong>⚡ SPEED DISPATCH (${secLimit}s/alert)</strong><span>Triage fast before courier scams trap ${escapeHtml(level.personaName.split(' ')[0])}.</span></div>`
+      : profile.type === 'evidence'
+        ? `<div class="boss-stage-banner" style="background:rgba(12,32,46,0.72);border-color:rgba(56,189,248,0.55);color:#bae6fd;"><strong>🔎 EVIDENCE COLLECTION</strong><span>Notebook Clues: ${state.roundEvidenceLog.length} / ${profile.evidenceTarget} target (+15 pts/clue)</span></div>`
+        : '';
+
   const timerTrack = state.timerEnabled
     ? `<div class="terminal-timer-track" aria-hidden="true">
-        <div id="timer-fill" class="terminal-timer-fill ${state.secondsLeft <= 6 ? 'urgent' : ''}" style="width:${Math.round((state.secondsLeft / level.secondsPerMessage) * 100)}%"></div>
+        <div id="timer-fill" class="terminal-timer-fill ${state.secondsLeft <= 6 ? 'urgent' : ''}" style="width:${Math.round((state.secondsLeft / secLimit) * 100)}%"></div>
       </div>`
     : '';
 
@@ -715,8 +944,19 @@ function renderInspectorWindow() {
     const linksBlock = state.inspectedLinks
       ? `<p><strong>Links:</strong> ${linkList} · <strong>Numbers:</strong> ${phoneList} · <strong>Triggers:</strong> ${escapeHtml(triggers.join(', ') || 'None detected')}</p>`
       : '';
+    const discoveredCards = state.currentClues
+      .filter((c) => state.currentCluesFoundIds.includes(c.id))
+      .map(
+        (c) => `
+          <div class="evidence-clue-card ${c.severity}">
+            <div><strong>${escapeHtml(c.label)}</strong> · <code>${escapeHtml(c.detail)}</code></div>
+            <div class="evidence-clue-why">${escapeHtml(c.whyItMatters)}</div>
+          </div>
+        `,
+      )
+      .join('');
 
-    forensicHtml = `<div class="forensic-drawer">${senderBlock}${linksBlock}</div>`;
+    forensicHtml = `<div class="forensic-drawer">${senderBlock}${linksBlock}${discoveredCards}</div>`;
   }
 
   let stampHtml = '';
@@ -763,6 +1003,7 @@ function renderInspectorWindow() {
 
   return `
     <section class="desk-inspector ${state.scanning ? 'scanning' : ''} ${state.animateNewMsg ? 'animate-in' : ''}" aria-label="Active message on workstation">
+      ${missionRibbon}
       ${timerTrack}
       ${
         state.modelStatus === 'error'
@@ -850,6 +1091,11 @@ function renderAiHoloReadout() {
     )
     .join('');
 
+  const isUncertain = (riskPct >= 35 && riskPct <= 68) || state.mutationIntensity >= 0.45;
+  const uncertaintyBanner = isUncertain
+    ? `<div class="ai-uncertainty-note">⚠️ <strong>AI Uncertainty:</strong> ${riskPct >= 35 && riskPct <= 68 ? 'Borderline model confidence' : `High obfuscation active (m=${state.mutationIntensity.toFixed(2)})`} — inspect sender &amp; links yourself.</div>`
+    : '';
+
   return `
     <aside class="ai-holo-card" aria-live="polite" aria-label="On-device AI scan readout">
       <div class="scan-head">
@@ -860,10 +1106,48 @@ function renderAiHoloReadout() {
         ${scamPills || '<span class="word-pill">No strong scam tokens</span>'}
         ${safePills}
       </div>
+      ${uncertaintyBanner}
       <p style="margin:0.4rem 0 0;font-size:0.71rem;color:var(--muted);">
-        Batched ${out.batchSize} word-occlusion variants on-device. Verify manually at high mutation.
+        Batched ${out.batchSize} word-occlusion variants strictly on-device.
       </p>
     </aside>
+  `;
+}
+
+function renderNotebookModal() {
+  if (!state.showNotebook) return '';
+  const cluesHtml = state.roundEvidenceLog.length
+    ? state.roundEvidenceLog
+        .slice()
+        .reverse()
+        .map(
+          (c) => `
+            <div class="evidence-clue-card ${c.severity}">
+              <div style="display:flex;justify-content:space-between;gap:0.5rem;">
+                <strong>[Alert ${c.messageIndex}] ${escapeHtml(c.label)}</strong>
+                <span class="pill">${escapeHtml(c.category)}</span>
+              </div>
+              <div style="margin-top:0.16rem;"><code>${escapeHtml(c.detail)}</code></div>
+              <div class="evidence-clue-why">${escapeHtml(c.whyItMatters)}</div>
+            </div>
+          `,
+        )
+        .join('')
+    : '<p style="color:var(--muted);font-size:0.86rem;">No clues logged yet. Click <strong>🔎 Inspect Sender</strong> or <strong>🔗 Inspect Links &amp; Triggers</strong> inside the Laptop to collect forensic evidence.</p>';
+
+  return `
+    <div class="modal-backdrop" id="notebook-backdrop" role="dialog" aria-modal="true" aria-label="Evidence notebook">
+      <div class="dossier-modal">
+        <div class="uth-row-between">
+          <div>
+            <span class="level-tag">Cipher Desk · Case Notes</span>
+            <h2 style="margin:0.15rem 0 0;font-size:1.15rem;">📓 Evidence Notebook (${state.roundEvidenceLog.length} Clues)</h2>
+          </div>
+          <button type="button" id="close-notebook-btn" class="btn-chip">✕ Close (Esc)</button>
+        </div>
+        <div style="margin-top:0.65rem;">${cluesHtml}</div>
+      </div>
+    </div>
   `;
 }
 
@@ -945,6 +1229,7 @@ function renderDossierModal() {
 
 function renderLevelEndOverlay() {
   const level = LEVELS[state.levelIndex];
+  const profile = getMissionProfile(level.id);
   const total = state.roundHistory.length;
   const correct = state.roundHistory.filter((r) => r.result.verdictCorrect).length;
   const missedScams = state.roundHistory.filter((r) => r.result.outcome === 'missed_scam').length;
@@ -952,6 +1237,18 @@ function renderLevelEndOverlay() {
   const accPct = total > 0 ? Math.round((correct / total) * 100) : 0;
   const survived = state.savings > 0;
   const hasNext = state.levelIndex + 1 < LEVELS.length;
+  const nextUnlocked = hasNext && isLevelUnlocked(state.save, level.id + 1);
+
+  const run = state.lastRunResult;
+  const starCount = run?.starEval?.stars ?? 0;
+  const qualityLabel = run?.starEval?.qualityLabel || (survived ? 'Completed' : 'Savings Depleted');
+  const starReasons = run?.starEval?.reasons || [];
+  const starsHtml = [1, 2, 3]
+    .map(
+      (n) =>
+        `<span class="result-star ${n <= starCount ? `earned s${n}` : ''}" aria-hidden="true">${n <= starCount ? '★' : '☆'}</span>`,
+    )
+    .join('');
 
   const celebrationHtml = survived
     ? renderHappyCitizenSvg(
@@ -961,11 +1258,42 @@ function renderLevelEndOverlay() {
       )
     : '';
 
+  const unlockBannerHtml = run?.newlyUnlockedLevelId
+    ? `<div class="unlock-banner">🔓 <strong>Case 0${run.newlyUnlockedLevelId} Unlocked</strong> on your Campaign Map!</div>`
+    : '';
+
+  const achBannerHtml =
+    run?.newAchievements && run.newAchievements.length > 0
+      ? `<div class="unlock-banner" style="border-color:rgba(251,191,36,0.65);background:rgba(38,26,8,0.65);color:#fde68a;">🏆 <strong>Achievement${run.newAchievements.length > 1 ? 's' : ''} Unlocked:</strong> ${run.newAchievements.map((a) => `${a.icon} ${escapeHtml(a.title)}`).join(' · ')}</div>`
+      : '';
+
   return `
     <section class="summary-overlay" aria-label="Case results">
-      <span class="level-tag">Case 0${level.id} Complete</span>
-      <h2 style="margin:0.2rem 0 0.4rem;">${survived ? `🎉 ${escapeHtml(level.personaName)} Protected!` : `💸 ${escapeHtml(level.personaName)}'s Savings Hit ₹0`}</h2>
+      <div class="uth-row-between">
+        <div>
+          <span class="level-tag">Case 0${level.id} Results · ${escapeHtml(qualityLabel)}</span>
+          <h2 style="margin:0.18rem 0 0;">${survived ? `🎉 ${escapeHtml(level.personaName)} Protected!` : `💸 ${escapeHtml(level.personaName)}'s Savings Hit ₹0`}</h2>
+        </div>
+        ${
+          run?.rankInfo
+            ? `<span class="pill">${run.rankInfo.rank.badge} ${escapeHtml(run.rankInfo.rank.title)}</span>`
+            : ''
+        }
+      </div>
+
+      <div class="results-stars-row" aria-label="Earned ${starCount} of 3 stars">
+        ${starsHtml}
+        <span style="font-size:0.86rem;color:var(--muted);">${starReasons.map((r) => escapeHtml(r)).join(' ')}</span>
+      </div>
+
+      ${unlockBannerHtml}
+      ${achBannerHtml}
       ${celebrationHtml}
+
+      <div class="consequence-box">
+        <strong>Citizen Story Consequence:</strong>
+        ${escapeHtml(starCount >= 1 ? profile.consequenceProtected : profile.consequenceCompromised)}
+      </div>
 
       <div class="summary-grid">
         <div class="stat-box">
@@ -977,31 +1305,30 @@ function renderLevelEndOverlay() {
           <span class="lbl">Shift Score</span>
         </div>
         <div class="stat-box">
-          <span class="val">${missedScams}</span>
-          <span class="lbl">Missed Scams</span>
+          <span class="val">${state.roundEvidenceLog.length}</span>
+          <span class="lbl">Clues Discovered</span>
         </div>
         <div class="stat-box">
-          <span class="val">${falseAlarms}</span>
-          <span class="lbl">False Alarms</span>
+          <span class="val">${missedScams} / ${falseAlarms}</span>
+          <span class="lbl">Missed / False Alarms</span>
         </div>
       </div>
 
       ${renderLearnCard(level)}
 
-      <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:1rem;">
+      <div style="display:flex;gap:0.65rem;flex-wrap:wrap;margin-top:1rem;">
+        <button type="button" id="level-end-map-btn" class="btn-primary">🗺️ Campaign Map</button>
         ${
-          hasNext
-            ? `<button type="button" id="next-level-btn" class="btn-primary">Next Case: Level ${level.id + 1} →</button>`
-            : `<button type="button" id="view-report-btn" class="btn-primary">View Final Skill Report →</button>`
-        }
-        <button type="button" id="replay-level-btn" class="btn-chip" style="padding:0.65rem 1rem;font-size:0.86rem;">
-          Replay Case 0${level.id}
-        </button>
-        ${
-          hasNext
-            ? `<button type="button" id="view-report-btn" class="btn-chip" style="padding:0.65rem 1rem;font-size:0.86rem;">Skill Report</button>`
+          nextUnlocked
+            ? `<button type="button" id="next-level-btn" class="btn-primary">▶ Next Case: Briefing 0${level.id + 1}</button>`
             : ''
         }
+        <button type="button" id="replay-level-btn" class="btn-chip" style="padding:0.65rem 1rem;font-size:0.86rem;">
+          ↻ Replay Case 0${level.id}
+        </button>
+        <button type="button" id="view-report-btn" class="btn-chip" style="padding:0.65rem 1rem;font-size:0.86rem;">
+          🏅 Skill Report
+        </button>
       </div>
     </section>
   `;
@@ -1021,7 +1348,7 @@ function renderSkillReportOverlay() {
       })}
       <div style="margin-top:0.85rem;text-align:center;">
         <button type="button" id="back-to-desk-btn" class="btn-chip" style="padding:0.65rem 1.1rem;">
-          ← Back to Desk (Case 01)
+          ← Return to Campaign Map
         </button>
       </div>
     </div>
@@ -1030,13 +1357,15 @@ function renderSkillReportOverlay() {
 
 function renderSettingsModal() {
   if (!state.showSettings) return '';
-  const levelButtons = LEVELS.map(
-    (lv, i) => `
-      <button type="button" class="btn-chip ${i === state.levelIndex && state.screen === 'play' ? 'active' : ''}" data-level="${i}">
-        Case 0${lv.id}: ${escapeHtml(lv.personaName.split(' ')[0])}
+  const audio = getAudioSettings();
+  const levelButtons = LEVELS.map((lv, i) => {
+    const unlocked = isLevelUnlocked(state.save, lv.id);
+    return `
+      <button type="button" class="btn-chip ${i === state.levelIndex && state.screen === 'play' ? 'active' : ''}" data-level="${i}" ${unlocked ? '' : 'disabled title="Complete previous case to unlock"'}>
+        ${unlocked ? 'Case' : '🔒'} 0${lv.id}: ${escapeHtml(lv.personaName.split(' ')[0])}
       </button>
-    `,
-  ).join('');
+    `;
+  }).join('');
 
   const uthHtml = renderUnderTheHoodPanel({
     scorer,
@@ -1044,6 +1373,16 @@ function renderSettingsModal() {
     benchmarksError: state.benchmarksError,
     onCloseButton: false,
   });
+
+  const resetControlHtml = state.confirmResetCampaign
+    ? `
+      <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;margin-top:0.55rem;">
+        <span style="font-size:0.76rem;color:#fecdd3;">Erase stars &amp; unlocks?</span>
+        <button type="button" id="reset-campaign-confirm-btn" class="btn-chip" style="border-color:var(--danger);color:#fecdd3;">Yes, Reset</button>
+        <button type="button" id="reset-campaign-cancel-btn" class="btn-chip">Cancel</button>
+      </div>
+    `
+    : `<button type="button" id="reset-campaign-ask-btn" class="btn-chip" style="border-color:rgba(251,113,133,0.45);color:#fecdd3;">🗑 Reset Campaign Progress</button>`;
 
   return `
     <div class="modal-backdrop" id="settings-backdrop" role="dialog" aria-modal="true" aria-label="Desk lamp settings and under the hood">
@@ -1058,28 +1397,42 @@ function renderSettingsModal() {
 
         <div class="settings-grid">
           <div class="settings-card">
-            <h4>Audio & Timer</h4>
-            <label class="toggle-label" style="margin-bottom:0.55rem;">
-              <span>🔊 Ambient & SFX Audio</span>
-              <input type="checkbox" id="sfx-toggle" ${!state.soundMuted ? 'checked' : ''} />
+            <h4>Audio, Timer &amp; Accessibility</h4>
+            <label class="toggle-label" style="margin-bottom:0.42rem;">
+              <span>🔊 Sound Effects (SFX)</span>
+              <input type="checkbox" id="sfx-toggle" ${audio.sfxEnabled && !state.soundMuted ? 'checked' : ''} />
             </label>
-            <label class="toggle-label">
+            <label class="toggle-label" style="margin-bottom:0.42rem;">
+              <span>🎧 Ambient Night Desk</span>
+              <input type="checkbox" id="ambient-audio-toggle" ${audio.ambientEnabled && !state.soundMuted ? 'checked' : ''} />
+            </label>
+            <label class="toggle-label" style="margin-bottom:0.42rem;">
+              <span>🎚 Master Volume (${Math.round(audio.volume * 100)}%)</span>
+              <input type="range" id="volume-slider" class="range-slider" min="0" max="100" value="${Math.round(audio.volume * 100)}" />
+            </label>
+            <label class="toggle-label" style="margin-bottom:0.42rem;">
               <span>⏱ Per-Alert Timer</span>
               <input type="checkbox" id="timer-toggle" ${state.timerEnabled ? 'checked' : ''} />
+            </label>
+            <label class="toggle-label">
+              <span>✨ Reduced Motion</span>
+              <input type="checkbox" id="reduced-motion-toggle" ${state.reducedMotion ? 'checked' : ''} />
             </label>
           </div>
 
           <div class="settings-card">
-            <h4>Switch Citizen Case</h4>
+            <h4>Campaign &amp; Navigation</h4>
             <div class="level-tabs">${levelButtons}</div>
             <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.65rem;">
+              <button type="button" id="settings-map-btn" class="btn-chip">🗺️ Campaign Map</button>
+              <button type="button" id="settings-intro-btn" class="btn-chip">🎬 Replay Story Intro</button>
               ${
                 state.allHistory.length > 0
                   ? `<button type="button" id="settings-report-btn" class="btn-chip">🏅 Skill Report</button>`
                   : ''
               }
-              <button type="button" id="settings-intro-btn" class="btn-chip">🎬 Replay Story Intro</button>
             </div>
+            <div style="margin-top:0.5rem;">${resetControlHtml}</div>
           </div>
         </div>
 
@@ -1090,7 +1443,7 @@ function renderSettingsModal() {
 }
 
 function renderPauseModal() {
-  if (!state.paused || state.screen !== 'play' || state.showSettings || state.showDossier) return '';
+  if (!state.paused || state.screen !== 'play' || state.showSettings || state.showDossier || state.showNotebook) return '';
   return `
     <div class="modal-backdrop" id="pause-backdrop" role="dialog" aria-modal="true" aria-label="Shift paused">
       <div class="pause-modal">
@@ -1101,7 +1454,8 @@ function renderPauseModal() {
         </p>
         <div style="display:flex;flex-direction:column;gap:0.55rem;">
           <button type="button" id="resume-btn" class="btn-primary" style="justify-content:center;margin-top:0;">▶ Resume Shift</button>
-          <button type="button" id="pause-settings-btn" class="btn-chip" style="padding:0.62rem;">⚙ Settings & Intel Benchmarks</button>
+          <button type="button" id="pause-map-btn" class="btn-chip" style="padding:0.62rem;">🗺️ Return to Campaign Map</button>
+          <button type="button" id="pause-settings-btn" class="btn-chip" style="padding:0.62rem;">⚙ Settings &amp; Intel Benchmarks</button>
           <button type="button" id="pause-restart-btn" class="btn-chip" style="padding:0.62rem;">↻ Restart Case 0${LEVELS[state.levelIndex].id}</button>
           <button type="button" id="pause-intro-btn" class="btn-chip" style="padding:0.62rem;">🎬 Replay Story Intro</button>
         </div>
@@ -1119,6 +1473,73 @@ function bindEvents() {
     render();
   });
   document.getElementById('black-entry')?.addEventListener('click', beginFromBlackScreen);
+
+  // Campaign Map & Mission Briefing events
+  document.querySelectorAll('[data-world]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      playKeyTap();
+      state.selectedWorldId = Number(btn.getAttribute('data-world'));
+      state.mapNotice = '';
+      render();
+    });
+  });
+  document.querySelectorAll('[data-map-level]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const lvId = Number(btn.getAttribute('data-map-level'));
+      state.selectedLevelId = lvId;
+      if (!isLevelUnlocked(state.save, lvId)) {
+        state.mapNotice = `Case 0${lvId} is locked. Clear Case 0${lvId - 1} with at least 1★ to unlock it.`;
+        playWrong();
+      } else {
+        state.mapNotice = '';
+        playKeyTap();
+      }
+      render();
+    });
+  });
+  document.getElementById('map-open-briefing-btn')?.addEventListener('click', () => {
+    openMissionBriefing(state.selectedLevelId);
+  });
+  document.getElementById('map-return-w1-btn')?.addEventListener('click', () => {
+    playKeyTap();
+    state.selectedWorldId = 1;
+    render();
+  });
+  document.getElementById('map-profile-btn')?.addEventListener('click', () => {
+    playPaper();
+    state.showProfileModal = true;
+    render();
+  });
+  document.getElementById('close-profile-btn')?.addEventListener('click', () => {
+    state.showProfileModal = false;
+    render();
+  });
+  document.getElementById('profile-backdrop')?.addEventListener('click', (e) => {
+    if (e.target.id === 'profile-backdrop') {
+      state.showProfileModal = false;
+      render();
+    }
+  });
+  document.getElementById('map-settings-btn')?.addEventListener('click', () => {
+    playLampClick();
+    state.showSettings = true;
+    render();
+  });
+  document.getElementById('map-intro-btn')?.addEventListener('click', launchCinematicIntro);
+  document.getElementById('map-report-btn')?.addEventListener('click', () => {
+    state.screen = 'skill_report';
+    render();
+  });
+
+  // Mission Briefing
+  document.getElementById('briefing-back-btn')?.addEventListener('click', () => {
+    playKeyTap();
+    openCampaignMap(state.selectedLevelId);
+  });
+  document.getElementById('briefing-start-btn')?.addEventListener('click', () => {
+    playKeyTap();
+    startLevel(state.selectedLevelId - 1);
+  });
 
   // Topbar controls
   document.getElementById('hud-sound-btn')?.addEventListener('click', () => {
@@ -1142,6 +1563,11 @@ function bindEvents() {
     state.showDossier = true;
     render();
   };
+  const openEvidenceNotebook = () => {
+    playPaper();
+    state.showNotebook = true;
+    render();
+  };
   document.getElementById('hit-lamp-btn')?.addEventListener('click', openLampSettings);
   document.getElementById('mob-lamp-btn')?.addEventListener('click', openLampSettings);
   document.getElementById('hit-laptop-btn')?.addEventListener('click', handleLaptopClick);
@@ -1151,6 +1577,8 @@ function bindEvents() {
   document.getElementById('scan-btn')?.addEventListener('click', runCoPilotScan);
   document.getElementById('hit-dossier-btn')?.addEventListener('click', openCitizenDossier);
   document.getElementById('mob-dossier-btn')?.addEventListener('click', openCitizenDossier);
+  document.getElementById('hit-notebook-btn')?.addEventListener('click', openEvidenceNotebook);
+  document.getElementById('mob-notebook-btn')?.addEventListener('click', openEvidenceNotebook);
 
   document.getElementById('minimize-inspector-btn')?.addEventListener('click', () => {
     playKeyTap();
@@ -1158,19 +1586,15 @@ function bindEvents() {
     render();
   });
 
-  // Forensic inspection
+  // Active Evidence Discovery
   document.getElementById('inspect-sender-btn')?.addEventListener('click', () => {
-    playKeyTap();
-    state.inspectedSender = !state.inspectedSender;
-    render();
+    discoverEvidence('sender');
   });
   document.getElementById('inspect-links-btn')?.addEventListener('click', () => {
-    playKeyTap();
-    state.inspectedLinks = !state.inspectedLinks;
-    render();
+    discoverEvidence('links');
   });
 
-  // Dossier modal
+  // Dossier & Notebook modals
   document.getElementById('close-dossier-btn')?.addEventListener('click', () => {
     state.showDossier = false;
     render();
@@ -1181,11 +1605,24 @@ function bindEvents() {
       render();
     }
   });
+  document.getElementById('close-notebook-btn')?.addEventListener('click', () => {
+    state.showNotebook = false;
+    render();
+  });
+  document.getElementById('notebook-backdrop')?.addEventListener('click', (e) => {
+    if (e.target.id === 'notebook-backdrop') {
+      state.showNotebook = false;
+      render();
+    }
+  });
 
   // Pause modal
   document.getElementById('resume-btn')?.addEventListener('click', () => {
     state.paused = false;
     render();
+  });
+  document.getElementById('pause-map-btn')?.addEventListener('click', () => {
+    openCampaignMap(LEVELS[state.levelIndex].id);
   });
   document.getElementById('pause-settings-btn')?.addEventListener('click', () => {
     state.paused = false;
@@ -1200,27 +1637,58 @@ function bindEvents() {
   // Settings modal
   document.getElementById('close-settings-btn')?.addEventListener('click', () => {
     state.showSettings = false;
+    state.confirmResetCampaign = false;
     render();
   });
   document.getElementById('settings-backdrop')?.addEventListener('click', (e) => {
     if (e.target.id === 'settings-backdrop') {
       state.showSettings = false;
+      state.confirmResetCampaign = false;
       render();
     }
   });
   document.getElementById('sfx-toggle')?.addEventListener('change', (e) => {
-    state.soundMuted = !e.target.checked;
-    setMuted(state.soundMuted);
+    const sfxEnabled = e.target.checked;
+    if (sfxEnabled) state.soundMuted = false;
+    state.save.settings.sfxEnabled = sfxEnabled;
+    setAudioSettings({ sfxEnabled });
+    saveProgress(state.save);
     render();
+  });
+  document.getElementById('ambient-audio-toggle')?.addEventListener('change', (e) => {
+    const ambientEnabled = e.target.checked;
+    if (ambientEnabled) state.soundMuted = false;
+    state.save.settings.ambientEnabled = ambientEnabled;
+    setAudioSettings({ ambientEnabled });
+    saveProgress(state.save);
+    render();
+  });
+  document.getElementById('volume-slider')?.addEventListener('input', (e) => {
+    const volume = Number(e.target.value) / 100;
+    state.save.settings.volume = volume;
+    setAudioSettings({ volume });
+    saveProgress(state.save);
   });
   document.getElementById('timer-toggle')?.addEventListener('change', (e) => {
     state.timerEnabled = e.target.checked;
+    state.save.settings.timerEnabled = state.timerEnabled;
+    saveProgress(state.save);
     if (state.timerEnabled && state.screen === 'play' && state.casePhase === 'inspecting') {
       startTimer();
     } else {
       stopTimer();
     }
     render();
+  });
+  document.getElementById('reduced-motion-toggle')?.addEventListener('change', (e) => {
+    state.reducedMotion = e.target.checked;
+    state.save.settings.reducedMotion = state.reducedMotion;
+    document.documentElement.classList.toggle('reduced-motion', state.reducedMotion);
+    saveProgress(state.save);
+    render();
+  });
+  document.getElementById('settings-map-btn')?.addEventListener('click', () => {
+    openCampaignMap(state.selectedLevelId);
   });
   document.getElementById('settings-report-btn')?.addEventListener('click', () => {
     stopTimer();
@@ -1229,6 +1697,20 @@ function bindEvents() {
     render();
   });
   document.getElementById('settings-intro-btn')?.addEventListener('click', launchCinematicIntro);
+  document.getElementById('reset-campaign-ask-btn')?.addEventListener('click', () => {
+    state.confirmResetCampaign = true;
+    render();
+  });
+  document.getElementById('reset-campaign-cancel-btn')?.addEventListener('click', () => {
+    state.confirmResetCampaign = false;
+    render();
+  });
+  document.getElementById('reset-campaign-confirm-btn')?.addEventListener('click', () => {
+    state.save = resetCampaignData(state.save);
+    state.confirmResetCampaign = false;
+    state.showSettings = false;
+    openCampaignMap(1);
+  });
 
   document.querySelectorAll('[data-engine]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1252,7 +1734,10 @@ function bindEvents() {
 
   document.querySelectorAll('[data-level]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      startLevel(Number(btn.getAttribute('data-level')));
+      const idx = Number(btn.getAttribute('data-level'));
+      if (isLevelUnlocked(state.save, idx + 1)) {
+        startLevel(idx);
+      }
     });
   });
 
@@ -1283,14 +1768,19 @@ function bindEvents() {
   document.getElementById('btn-safe')?.addEventListener('click', () => submitVerdict('safe'));
   document.getElementById('btn-scam')?.addEventListener('click', () => submitVerdict('scam'));
   document.getElementById('next-msg-btn')?.addEventListener('click', advanceMessage);
-  document.getElementById('next-level-btn')?.addEventListener('click', () => startLevel(state.levelIndex + 1));
+  document.getElementById('level-end-map-btn')?.addEventListener('click', () => {
+    openCampaignMap(state.newlyUnlockedLevelId || LEVELS[state.levelIndex].id);
+  });
+  document.getElementById('next-level-btn')?.addEventListener('click', () => {
+    openMissionBriefing(LEVELS[state.levelIndex].id + 1);
+  });
   document.getElementById('replay-level-btn')?.addEventListener('click', () => startLevel(state.levelIndex));
   document.getElementById('view-report-btn')?.addEventListener('click', () => {
     state.screen = 'skill_report';
     render();
   });
   document.getElementById('replay-all-btn')?.addEventListener('click', resetShiftAndStart);
-  document.getElementById('back-to-desk-btn')?.addEventListener('click', () => startLevel(0));
+  document.getElementById('back-to-desk-btn')?.addEventListener('click', () => openCampaignMap());
 }
 
 function render() {
@@ -1309,9 +1799,46 @@ function render() {
     return;
   }
 
-  const deskUrl = resolveAssetUrl('assets/desk-workspace.jpg');
   const settingsHtml = renderSettingsModal();
+
+  if (state.screen === 'map') {
+    root.innerHTML = `
+      ${renderCampaignMapHtml({
+        save: state.save,
+        selectedWorldId: state.selectedWorldId,
+        selectedLevelId: state.selectedLevelId,
+        newlyUnlockedLevelId: state.newlyUnlockedLevelId,
+        mapNotice: state.mapNotice,
+        showProfileModal: state.showProfileModal,
+        hasSessionHistory: state.allHistory.length > 0,
+      })}
+      ${settingsHtml}
+    `;
+    bindEvents();
+    return;
+  }
+
+  if (state.screen === 'briefing') {
+    const level = LEVELS[state.selectedLevelId - 1] || LEVELS[0];
+    const profile = getMissionProfile(level.id);
+    const avatar = PERSONA_AVATARS[level.id - 1] || '🛡️';
+    root.innerHTML = `
+      ${renderMissionBriefingHtml({
+        level,
+        profile,
+        save: state.save,
+        chosenStance: state.chosenStance,
+        avatar,
+      })}
+      ${settingsHtml}
+    `;
+    bindEvents();
+    return;
+  }
+
+  const deskUrl = resolveAssetUrl('assets/desk-workspace.jpg');
   const dossierHtml = renderDossierModal();
+  const notebookHtml = renderNotebookModal();
   const pauseHtml = renderPauseModal();
 
   let stageBody = '';
@@ -1336,6 +1863,7 @@ function render() {
       ${renderSlimTopbar()}
       <main id="desk-stage" class="desk-stage-area">${stageBody}</main>
       ${dossierHtml}
+      ${notebookHtml}
       ${pauseHtml}
       ${settingsHtml}
     </div>
@@ -1355,12 +1883,25 @@ window.addEventListener('keydown', (e) => {
     if (state.showSettings) {
       e.preventDefault();
       state.showSettings = false;
+      state.confirmResetCampaign = false;
+      render();
+      return;
+    }
+    if (state.showProfileModal) {
+      e.preventDefault();
+      state.showProfileModal = false;
       render();
       return;
     }
     if (state.showDossier) {
       e.preventDefault();
       state.showDossier = false;
+      render();
+      return;
+    }
+    if (state.showNotebook) {
+      e.preventDefault();
+      state.showNotebook = false;
       render();
       return;
     }
@@ -1371,7 +1912,7 @@ window.addEventListener('keydown', (e) => {
       return;
     }
   }
-  if (state.showSettings || state.showDossier) return;
+  if (state.showSettings || state.showDossier || state.showNotebook || state.showProfileModal) return;
 
   if (state.screen === 'black') {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -1388,6 +1929,23 @@ window.addEventListener('keydown', (e) => {
 
   // Persistent cinematic stage manages its own keydown listener while active
   if (state.screen === 'intro') return;
+
+  if (state.screen === 'map' && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    openMissionBriefing(state.selectedLevelId);
+    return;
+  }
+
+  if (state.screen === 'briefing') {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      startLevel(state.selectedLevelId - 1);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      openCampaignMap(state.selectedLevelId);
+    }
+    return;
+  }
 
   if (state.screen !== 'play') return;
 
@@ -1438,6 +1996,13 @@ window.addEventListener('keydown', (e) => {
 });
 
 async function boot() {
+  const s = state.save.settings;
+  setAudioSettings({
+    sfxEnabled: s.sfxEnabled,
+    ambientEnabled: s.ambientEnabled,
+    volume: s.volume,
+  });
+  document.documentElement.classList.toggle('reduced-motion', Boolean(s.reducedMotion));
   state.soundMuted = isMuted();
   render();
 

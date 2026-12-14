@@ -149,13 +149,13 @@ export const CINEMATIC_SCENES = [
     title: 'PHISHING GROUND',
     beatsByStance: {
       instinct: [
-        'Sharp eyes win every case. Click the Laptop on your desk to inspect alerts—and click the Lamp for Settings.',
+        'Sharp eyes win every case. Entering the Cipher Desk Campaign Map—pick Case 01 to begin.',
       ],
       hybrid: [
-        'Smart call. Click the Laptop to inspect incoming alerts, or click the glowing Blue Mouse for an AI scan.',
+        'Smart call. Entering the Cipher Desk Campaign Map—pair your eyes with on-device AI across all 5 cases.',
       ],
       default: [
-        'Every alert runs safely on your workstation. Take your seat at the desk and protect their savings.',
+        'Every alert runs safely on your workstation. Opening the Campaign Map to begin the night shift.',
       ],
     },
   },
@@ -594,7 +594,7 @@ export function mountCinematicStage(
       } else {
         choicesHostEl.innerHTML = '';
         nextBtnEl.textContent =
-          index === CINEMATIC_SCENES.length - 1 ? '▶ ENTER DESK' : 'NEXT →';
+          index === CINEMATIC_SCENES.length - 1 ? '▶ OPEN CAMPAIGN MAP' : 'NEXT →';
       }
 
       // Scene-synchronized audio & progressive element reveals

@@ -177,6 +177,15 @@ export function renderUnderTheHoodPanel({
       ${engineControls}
       ${liveTelemetry}
       ${benchHtml}
+      <div class="uth-section">
+        <h4>What the Local AI Analyzes & Its Limits</h4>
+        <p class="uth-sub">
+          <strong>On-Device Pipeline:</strong> Text is hashed locally into 8,192 word (1–2) &amp; character (3–4) n-gram buckets and classified by a 2-layer MLP (<code>scam_detector.onnx</code>) inside Browser WASM or the optional Local OpenVINO CPU server. Messages never leave your machine.
+        </p>
+        <p class="uth-honest" style="margin-top:0.35rem;">
+          <strong>Measured Limit:</strong> When adaptive Scammer AI heavily obfuscates text (leetspeak, spacing, Hinglish at <code>m = 1.0</code>), measured evasion on unseen scam templates rises from <strong>4.2%</strong> to <strong>22.2%</strong>. AI is your co-pilot—human inspection always makes the final verdict.
+        </p>
+      </div>
     </section>
   `;
 }

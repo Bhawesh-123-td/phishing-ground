@@ -5,11 +5,14 @@
 
 let audioCtx = null;
 let muted = false;
+let sfxEnabled = true;
+let ambientEnabled = true;
+let masterVolume = 0.8;
 let ambientDesired = false;
 let ambientNodes = null;
 
 function getCtx() {
-  if (muted || typeof window === 'undefined') return null;
+  if (muted || masterVolume <= 0 || typeof window === 'undefined') return null;
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx) return null;
   if (!audioCtx) {
@@ -22,14 +25,16 @@ function getCtx() {
 }
 
 function tone(freq, duration, type = 'sine', gainVal = 0.08, delay = 0) {
+  if (!sfxEnabled || muted || masterVolume <= 0) return;
   const ctx = getCtx();
   if (!ctx) return;
   const now = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
+  const scaledGain = Math.max(0.0002, gainVal * masterVolume);
   osc.type = type;
   osc.frequency.setValueAtTime(freq, now);
-  gain.gain.setValueAtTime(gainVal, now);
+  gain.gain.setValueAtTime(scaledGain, now);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
   osc.connect(gain);
   gain.connect(ctx.destination);
@@ -39,7 +44,7 @@ function tone(freq, duration, type = 'sine', gainVal = 0.08, delay = 0) {
 
 export function startAmbient() {
   ambientDesired = true;
-  if (muted || ambientNodes) return;
+  if (muted || !ambientEnabled || masterVolume <= 0 || ambientNodes) return;
   const ctx = getCtx();
   if (!ctx) return;
 
@@ -58,7 +63,7 @@ export function startAmbient() {
     filter.frequency.value = 175;
 
     masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    masterGain.gain.linearRampToValueAtTime(0.018, ctx.currentTime + 0.8);
+    masterGain.gain.linearRampToValueAtTime(Math.max(0.0002, 0.018 * masterVolume), ctx.currentTime + 0.8);
 
     osc1.connect(filter);
     osc2.connect(filter);
@@ -92,13 +97,45 @@ export function setMuted(val) {
   muted = Boolean(val);
   if (muted) {
     stopAmbient(false);
-  } else if (ambientDesired) {
+  } else if (ambientDesired && ambientEnabled) {
     startAmbient();
   }
 }
 
 export function isMuted() {
   return muted;
+}
+
+export function setAudioSettings({
+  sfxEnabled: nextSfx,
+  ambientEnabled: nextAmbient,
+  volume,
+} = {}) {
+  if (typeof nextSfx === 'boolean') {
+    sfxEnabled = nextSfx;
+  }
+  if (typeof nextAmbient === 'boolean') {
+    ambientEnabled = nextAmbient;
+  }
+  if (typeof volume === 'number' && !Number.isNaN(volume)) {
+    masterVolume = Math.max(0, Math.min(1, volume));
+  }
+  if (muted || !ambientEnabled || masterVolume <= 0) {
+    stopAmbient(false);
+  } else if (ambientNodes && audioCtx) {
+    ambientNodes.masterGain.gain.setTargetAtTime(0.018 * masterVolume, audioCtx.currentTime, 0.08);
+  } else if (ambientDesired) {
+    startAmbient();
+  }
+}
+
+export function getAudioSettings() {
+  return {
+    muted,
+    sfxEnabled,
+    ambientEnabled,
+    volume: masterVolume,
+  };
 }
 
 export function playPing() {
@@ -184,4 +221,23 @@ export function playTitleReveal() {
   tone(146.83, 1.35, 'triangle', 0.04, 0.04);
   tone(196, 1.25, 'sine', 0.035, 0.08);
   tone(293.66, 1.1, 'sine', 0.03, 0.14);
+}
+
+export function playEvidenceFound() {
+  tone(880, 0.09, 'sine', 0.06, 0);
+  tone(1318.51, 0.14, 'triangle', 0.065, 0.065);
+}
+
+export function playStarEarn(starNum = 1) {
+  const freqs = [523.25, 659.25, 783.99];
+  const base = freqs[Math.max(0, Math.min(2, starNum - 1))];
+  tone(base, 0.15, 'triangle', 0.08, 0);
+  tone(base * 1.5, 0.22, 'sine', 0.065, 0.05);
+}
+
+export function playLevelUnlock() {
+  tone(440, 0.1, 'triangle', 0.07, 0);
+  tone(554.37, 0.1, 'triangle', 0.07, 0.08);
+  tone(659.25, 0.11, 'triangle', 0.075, 0.16);
+  tone(880, 0.24, 'sine', 0.09, 0.24);
 }
