@@ -130,10 +130,82 @@ export function renderCinematicHtml(shotIndex, chosenStance = null) {
           </div>
         `
             : `
-          <div class="cine-desk-dive">
-            <img src="${deskUrl}" alt="Suraksha Desk physical workspace" class="cine-dive-img" />
-            <div class="cine-holo-ring" aria-hidden="true">
-              <span>ON-DEVICE AI SHIELD ONLINE</span>
+          <div class="cine-desk-dive-full">
+            <img src="${deskUrl}" alt="Suraksha Desk physical workspace" class="cine-dive-img-full" />
+            <div class="cine-dive-vignette" aria-hidden="true"></div>
+            <div class="cine-shield-hud" aria-hidden="true">
+              <div class="cine-hud-corners">
+                <span class="hc tl"></span>
+                <span class="hc tr"></span>
+                <span class="hc bl"></span>
+                <span class="hc br"></span>
+              </div>
+              <div class="cine-shield-core">
+                <svg class="cine-shield-svg" viewBox="0 0 220 220">
+                  <defs>
+                    <linearGradient id="shieldFill" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.34" />
+                      <stop offset="55%" stop-color="#0284c7" stop-opacity="0.16" />
+                      <stop offset="100%" stop-color="#10b981" stop-opacity="0.32" />
+                    </linearGradient>
+                    <linearGradient id="shieldStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#7dd3fc" />
+                      <stop offset="50%" stop-color="#38bdf8" />
+                      <stop offset="100%" stop-color="#34d399" />
+                    </linearGradient>
+                    <clipPath id="shieldClip">
+                      <path d="M110 38 L164 60 V108 C164 146 140 171 110 184 C80 171 56 146 56 108 V60 Z" />
+                    </clipPath>
+                  </defs>
+
+                  <!-- Outer rotating telemetry ring -->
+                  <g class="shield-ring-outer">
+                    <circle cx="110" cy="110" r="98" fill="none" stroke="#38bdf8" stroke-opacity="0.4" stroke-width="1.5" stroke-dasharray="10 7 3 7" />
+                    <circle cx="110" cy="12" r="2.6" fill="#7dd3fc" />
+                    <circle cx="110" cy="208" r="2.6" fill="#34d399" />
+                  </g>
+
+                  <!-- Counter-rotating segmented arc ring -->
+                  <g class="shield-ring-inner">
+                    <circle cx="110" cy="110" r="82" fill="none" stroke="#34d399" stroke-opacity="0.52" stroke-width="2.2" stroke-dasharray="46 28 18 28" />
+                    <circle cx="110" cy="110" r="73" fill="none" stroke="#fbbf24" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="4 8" />
+                  </g>
+
+                  <!-- Crest shield body -->
+                  <path
+                    d="M110 38 L164 60 V108 C164 146 140 171 110 184 C80 171 56 146 56 108 V60 Z"
+                    fill="url(#shieldFill)"
+                    stroke="url(#shieldStroke)"
+                    stroke-width="2.6"
+                  />
+                  <path
+                    d="M110 49 L153 67 V107 C153 138 134 159 110 170 C86 159 67 138 67 107 V67 Z"
+                    fill="none"
+                    stroke="#7dd3fc"
+                    stroke-opacity="0.32"
+                    stroke-width="1"
+                  />
+
+                  <!-- Circuit traces & nodes inside shield -->
+                  <path d="M74 96 H92 L98 88 M146 96 H128 L122 88 M110 164 V142" stroke="#7dd3fc" stroke-opacity="0.45" stroke-width="1.4" fill="none" />
+                  <circle cx="74" cy="96" r="2.3" fill="#7dd3fc" opacity="0.75" />
+                  <circle cx="146" cy="96" r="2.3" fill="#7dd3fc" opacity="0.75" />
+                  <circle cx="110" cy="164" r="2.3" fill="#34d399" opacity="0.85" />
+
+                  <!-- Sweeping cyan scan beam clipped inside shield -->
+                  <g clip-path="url(#shieldClip)">
+                    <rect class="shield-beam" x="45" y="40" width="130" height="16" fill="#38bdf8" fill-opacity="0.32" />
+                  </g>
+
+                  <!-- Verified check core -->
+                  <path d="M90 112 L104 126 L133 95" fill="none" stroke="#34d399" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
+
+              <div class="cine-shield-readout">
+                <span class="shield-status-title">ON-DEVICE AI SHIELD · ONLINE</span>
+                <span class="shield-status-sub">LOCAL ENGINE READY · ZERO CLOUD TRAFFIC</span>
+              </div>
             </div>
           </div>
         `
