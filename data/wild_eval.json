@@ -1,0 +1,482 @@
+[
+  {
+    "id": "wild_01",
+    "label": "safe_legit",
+    "channel": "sms",
+    "lang": "en",
+    "flags": [],
+    "text": "ApnaBank: Rs.1,850 spent on debit card ending 3104 at MetroMart. If you did not authorize this, lock card in the official app. Never share OTP."
+  },
+  {
+    "id": "wild_02",
+    "label": "safe_legit",
+    "channel": "sms",
+    "lang": "en",
+    "flags": [],
+    "text": "Your login OTP for NavBharat Bank mobile banking is 551092. Do not disclose this code to anyone claiming to be bank support."
+  },
+  {
+    "id": "wild_03",
+    "label": "safe_legit",
+    "channel": "sms",
+    "lang": "en",
+    "flags": [],
+    "text": "SwiftPost: Package SP99201 from DesiCart has been handed over to your apartment security guard. Track status inside SwiftPost app."
+  },
+  {
+    "id": "wild_04",
+    "label": "safe_legit",
+    "channel": "email",
+    "lang": "en",
+    "flags": [],
+    "text": "Subject: Monthly Water Utility Receipt. Paid Rs.420 via SurakshaPay on 12 Dec. View receipt anytime under Billing History in your official portal."
+  },
+  {
+    "id": "wild_05",
+    "label": "safe_legit",
+    "channel": "sms",
+    "lang": "hinglish",
+    "flags": [],
+    "text": "JanataFin: Aapke khate XX5512 me Rs.3,400 jama huye hain. Kisi bhi anjaan vyakti ke saath apna PIN ya OTP bilkul share na karein."
+  },
+  {
+    "id": "wild_06",
+    "label": "safe_legit",
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "flags": [],
+    "text": "Arre Priya, kal ke class ke baad canteen me milte hain? Maine lab record submit kar diya hai."
+  },
+  {
+    "id": "wild_07",
+    "label": "safe_legit",
+    "channel": "sms",
+    "lang": "en",
+    "flags": [],
+    "text": "KwikUPI: Mandate of Rs.599 for VayuNet fiber broadband will run automatically tomorrow. Manage or pause inside KwikUPI AutoPay."
+  },
+  {
+    "id": "wild_08",
+    "label": "safe_legit",
+    "channel": "email",
+    "lang": "en",
+    "flags": [],
+    "text": "Subject: Password Reset Complete. Your BazaarDirect password was just updated. If unrecognized, contact toll-free 1800-000-0101 immediately."
+  },
+  {
+    "id": "wild_09",
+    "label": "safe_legit",
+    "channel": "sms",
+    "lang": "en",
+    "flags": [],
+    "text": "Sahyog Bank Advisory: Our executives never ask for remote screen access, card CVV, or SMS OTP to unblock accounts."
+  },
+  {
+    "id": "wild_10",
+    "label": "safe_legit",
+    "channel": "whatsapp",
+    "lang": "en",
+    "flags": [],
+    "text": "Hi Rohan, dropped the spare shop keys with our neighbor Ramesh uncle. Text me once you lock up tonight."
+  },
+  {
+    "id": "wild_11",
+    "label": "kyc_bank",
+    "channel": "sms",
+    "lang": "en",
+    "flags": ["Urgency", "Suspicious link"],
+    "text": "ALERT: ApnaBank A/c XX8841 suspended today for missing video-KYC! Upload PAN right now at http://apna-rekyc.example.invalid/fix or lose access."
+  },
+  {
+    "id": "wild_12",
+    "label": "kyc_bank",
+    "channel": "sms",
+    "lang": "hinglish",
+    "flags": ["Urgency", "Suspicious link"],
+    "text": "NavBharat Bank Notice: Aapka netbanking password aaj midnight ko band hoga. Chalu rakhne ke liye abhi https://nav-secure.example.test/kyc kholein."
+  },
+  {
+    "id": "wild_13",
+    "label": "kyc_bank",
+    "channel": "whatsapp",
+    "lang": "en",
+    "flags": ["Impersonation", "Asks OTP/PIN"],
+    "text": "Good afternoon from JanataFin Risk Cell. Your debit card got flagged for duplicate PAN. Call +91-90000-00188 and confirm your 6-digit OTP to keep card active."
+  },
+  {
+    "id": "wild_14",
+    "label": "kyc_bank",
+    "channel": "email",
+    "lang": "en",
+    "flags": ["Urgency", "Suspicious link", "Impersonation"],
+    "text": "Subject: Mandatory CKYC Reactivation. Salary deposits to Sahyog Bank A/c XX2190 are paused until you verify ATM PIN at http://sahyog-ckyc.example.invalid/auth."
+  },
+  {
+    "id": "wild_15",
+    "label": "kyc_bank",
+    "channel": "sms",
+    "lang": "en",
+    "flags": ["Too good to be true", "Suspicious link"],
+    "text": "Nagarik Bank Reward: 4,500 points worth Rs.1,800 expire in 45 mins! Log in at https://tiny-go.example.invalid/pts8 to redeem before account block."
+  },
+  {
+    "id": "wild_16",
+    "label": "kyc_bank",
+    "channel": "sms",
+    "lang": "hinglish",
+    "flags": ["Asks OTP/PIN", "Urgency"],
+    "text": "Aapke ApnaBank khate se Rs.9,999 katne ki request aayi hai. Cancel karne ke liye turant +91-90000-00321 par OTP batayein."
+  },
+  {
+    "id": "wild_17",
+    "label": "kyc_bank",
+    "channel": "whatsapp",
+    "lang": "en",
+    "flags": ["Impersonation", "Asks OTP/PIN"],
+    "text": "Hello sir, Sahyog Bank senior manager speaking. Install ScreenHelp APK from http://tiny-go.example.invalid/app2 and read your SMS OTP for instant KYC clearance."
+  },
+  {
+    "id": "wild_18",
+    "label": "kyc_bank",
+    "channel": "email",
+    "lang": "en",
+    "flags": ["Urgency", "Suspicious link"],
+    "text": "Subject: Final Warning - Dormant Account Freeze. Verify Aadhaar and mobile OTP at https://clk.example.test/dormant within 2 hours."
+  },
+  {
+    "id": "wild_19",
+    "label": "kyc_bank",
+    "channel": "sms",
+    "lang": "en",
+    "flags": ["Urgency", "Suspicious link"],
+    "text": "JanataFin: Your mobile banking SIM binding failed. Re-verify card expiry + CVV at http://janata-sim.example.invalid/bind before 6 PM."
+  },
+  {
+    "id": "wild_20",
+    "label": "kyc_bank",
+    "channel": "sms",
+    "lang": "hinglish",
+    "flags": ["Urgency", "Suspicious link"],
+    "text": "Chetavani! Nagarik Bank KYC update nahi hua toh 30 din ke liye khata seal hoga. Abhi link par click karein: https://nagarik-help.example.test/go"
+  },
+  {
+    "id": "wild_21",
+    "label": "upi_otp",
+    "channel": "whatsapp",
+    "lang": "en",
+    "flags": ["Money request", "Asks OTP/PIN"],
+    "text": "Hey I am buying your old study desk on DesiCart! Sent Rs.3,500 on SurakshaPay—just tap Accept Collect and enter your UPI PIN to receive money."
+  },
+  {
+    "id": "wild_22",
+    "label": "upi_otp",
+    "channel": "sms",
+    "lang": "en",
+    "flags": ["Too good to be true", "Suspicious link"],
+    "text": "KwikUPI Festive Scratch Card: You won Rs.1,500 instant wallet bonus! Open http://kwik-bonus.example.invalid/claim and authenticate with UPI PIN."
+  },
+  {
+    "id": "wild_23",
+    "label": "upi_otp",
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "flags": ["Asks OTP/PIN", "Money request"],
+    "text": "Dukaanwale bhai, galti se Rs.2,200 zyada bhej diye! Jo QR bheja hai scan karke apna PIN daalo, paisa aapke paas hi aayega."
+  },
+  {
+    "id": "wild_24",
+    "label": "upi_otp",
+    "channel": "sms",
+    "lang": "en",
+    "flags": ["Asks OTP/PIN", "Urgency"],
+    "text": "RupeeMint Dispute Team: Rs.4,999 double debit reported. Share the 6-digit SMS code on +91-90000-00277 within 10 mins to auto-refund."
+  },
+  {
+    "id": "wild_25",
+    "label": "upi_otp",
+    "channel": "whatsapp",
+    "lang": "en",
+    "flags": ["Impersonation", "Asks OTP/PIN"],
+    "text": "Hi, BharosaPay merchant onboarding here. Your zero-MDR QR needs one-time activation: read back the OTP SMS you just received."
+  },
+  {
+    "id": "wild_26",
+    "label": "upi_otp",
+    "channel": "email",
+    "lang": "en",
+    "flags": ["Suspicious link", "Money request"],
+    "text": "Subject: Pending Merchant Refund #UP9102. Authorize Rs.1 test collect via https://refund-upi.example.test/pin to release Rs.2,400."
+  },
+  {
+    "id": "wild_27",
+    "label": "upi_otp",
+    "channel": "sms",
+    "lang": "hinglish",
+    "flags": ["Asks OTP/PIN", "Urgency"],
+    "text": "SurakshaPay Alert: Aapka UPI handle aaj raat block ho jayega! Naya 6-digit PIN set karne ke liye http://tiny-go.example.invalid/pin9 kholein."
+  },
+  {
+    "id": "wild_28",
+    "label": "upi_otp",
+    "channel": "whatsapp",
+    "lang": "en",
+    "flags": ["Money request", "Asks OTP/PIN"],
+    "text": "Sir, Army hostel canteen order Rs.6,000 approved! First scan QR and send Rs.5 test—PIN entry only adds balance to your shop account."
+  },
+  {
+    "id": "wild_29",
+    "label": "upi_otp",
+    "channel": "sms",
+    "lang": "en",
+    "flags": ["Asks OTP/PIN", "Impersonation"],
+    "text": "MetroMart Billing Error: You were charged twice. Call +91-90000-00411 with your UPI refund OTP to reverse Rs.1,299 immediately."
+  },
+  {
+    "id": "wild_30",
+    "label": "upi_otp",
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "flags": ["Asks OTP/PIN", "Urgency"],
+    "text": "Bhai mera KwikUPI login nahi ho raha aur turant rent bhejna hai. Jo OTP abhi tumhare phone par aaya jaldi forward kar do!"
+  },
+  {
+    "id": "wild_31",
+    "label": "prize_loan_job",
+    "channel": "sms",
+    "lang": "en",
+    "flags": ["Too good to be true", "Suspicious link"],
+    "text": "JACKPOT! Your mobile number won Rs.15,00,000 in MahaLotto Diwali Draw! Claim within 1 hour at http://mahalotto.example.invalid/win"
+  },
+  {
+    "id": "wild_32",
+    "label": "prize_loan_job",
+    "channel": "whatsapp",
+    "lang": "en",
+    "flags": ["Too good to be true", "Money request"],
+    "text": "Earn Rs.4,500/day liking product listings from home! Complete 2 demo ratings, then deposit Rs.1,000 VIP task fee to unlock Rs.12,000 withdrawal."
+  },
+  {
+    "id": "wild_33",
+    "label": "prize_loan_job",
+    "channel": "sms",
+    "lang": "en",
+    "flags": ["Too good to be true", "Suspicious link"],
+    "text": "FastLoan Mitra: Rs.1,50,000 instant personal loan in 90 seconds! Zero CIBIL check, no income proof. Install APK: https://clk.example.test/loan7"
+  },
+  {
+    "id": "wild_34",
+    "label": "prize_loan_job",
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "flags": ["Too good to be true", "Money request"],
+    "text": "Badhai ho! FestiveSpin par aapka number Rs.8,00,000 car lucky draw jeeta hai. File charge Rs.2,500 UPI karein +91-90000-00190 par."
+  },
+  {
+    "id": "wild_35",
+    "label": "prize_loan_job",
+    "channel": "email",
+    "lang": "en",
+    "flags": ["Too good to be true", "Money request"],
+    "text": "Subject: Selected for Airport Ticketing Staff (No Exam). Monthly pay Rs.38,000. Deposit Rs.1,499 uniform & ID badge charge today to confirm joining."
+  },
+  {
+    "id": "wild_36",
+    "label": "prize_loan_job",
+    "channel": "sms",
+    "lang": "hinglish",
+    "flags": ["Money request", "Urgency"],
+    "text": "Aapka Rs.2,00,000 loan approve ho chuka hai! 30 minute me bank me paise paane ke liye Rs.999 GST stamp fee http://tiny-go.example.invalid/gst par pay karein."
+  },
+  {
+    "id": "wild_37",
+    "label": "prize_loan_job",
+    "channel": "whatsapp",
+    "lang": "en",
+    "flags": ["Too good to be true", "Suspicious link"],
+    "text": "Guaranteed 3x crypto profit in 5 days! Join CashPulse VIP analysts—start with just Rs.500 via https://cashpulse.example.test/vip"
+  },
+  {
+    "id": "wild_38",
+    "label": "prize_loan_job",
+    "channel": "email",
+    "lang": "en",
+    "flags": ["Too good to be true", "Money request"],
+    "text": "Subject: RozgarTask Hub Freelance Offer. Earn Rs.1,200 per typed page. Send Rs.650 refundable software activation fee to get project files."
+  },
+  {
+    "id": "wild_39",
+    "label": "prize_loan_job",
+    "channel": "sms",
+    "lang": "en",
+    "flags": ["Too good to be true", "Suspicious link"],
+    "text": "Student Laptop & Rs.50,000 Grant Award! Your roll number was picked—pay Rs.299 courier verification at http://grant-claim.example.invalid/go"
+  },
+  {
+    "id": "wild_40",
+    "label": "prize_loan_job",
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "flags": ["Too good to be true", "Money request"],
+    "text": "Part-time work from phone: Roz 2 ghante hotel review likho aur Rs.3,000 kamao! Shuru karne ke liye Rs.500 security deposit bhejo."
+  },
+  {
+    "id": "wild_41",
+    "label": "courier_authority",
+    "channel": "sms",
+    "lang": "en",
+    "flags": ["Urgency", "Suspicious link", "Money request"],
+    "text": "TezParcel: Shipment TX8821 stuck at local hub—incomplete street pin. Pay Rs.25 re-dispatch charge within 2 hours at http://tez-drop.example.invalid/fee"
+  },
+  {
+    "id": "wild_42",
+    "label": "courier_authority",
+    "channel": "whatsapp",
+    "lang": "en",
+    "flags": ["Impersonation", "Urgency", "Money request"],
+    "text": "CyberCell Demo Inspector here. An international parcel under your Aadhaar had illegal SIM cards. Stay on video call and transfer Rs.25,000 escrow bond!"
+  },
+  {
+    "id": "wild_43",
+    "label": "courier_authority",
+    "channel": "sms",
+    "lang": "en",
+    "flags": ["Impersonation", "Urgency"],
+    "text": "TelecomReg Desk Warning: All mobile numbers linked to your ID disconnect in 2 hours due to spam complaint! Dial +91-90000-00402 immediately."
+  },
+  {
+    "id": "wild_44",
+    "label": "courier_authority",
+    "channel": "email",
+    "lang": "en",
+    "flags": ["Impersonation", "Suspicious link"],
+    "text": "Subject: TaxVerify Unit - Excess TDS Refund Rs.14,200. Confirm your bank account and debit card details at https://taxrefund-demo.example.test/claim"
+  },
+  {
+    "id": "wild_45",
+    "label": "courier_authority",
+    "channel": "sms",
+    "lang": "hinglish",
+    "flags": ["Impersonation", "Urgency"],
+    "text": "BijliBoard Final Notice: Bill update nahi hone se aaj raat 9:30 baje aapka meter kaat diya jayega! Turant officer +91-90000-00355 ko call karein."
+  },
+  {
+    "id": "wild_46",
+    "label": "courier_authority",
+    "channel": "sms",
+    "lang": "en",
+    "flags": ["Suspicious link", "Money request"],
+    "text": "SwiftPost Customs: Overseas gift box SP412 requires Rs.1,950 clearance duty today. Pay at http://customs-clear.example.invalid/pay"
+  },
+  {
+    "id": "wild_47",
+    "label": "courier_authority",
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "flags": ["Impersonation", "Urgency"],
+    "text": "Customs Clearance Demo se notice: Aapke naam par DakExpress parcel me banned dawai pakdi gayi hai. FIR rokne ke liye abhi video call par aayein!"
+  },
+  {
+    "id": "wild_48",
+    "label": "courier_authority",
+    "channel": "email",
+    "lang": "en",
+    "flags": ["Impersonation", "Suspicious link"],
+    "text": "Subject: Pending Traffic Court Challan #CH5501. Settle Rs.2,000 penalty via https://echallan-pay.example.test/settle or driving license suspends tonight."
+  },
+  {
+    "id": "wild_49",
+    "label": "courier_authority",
+    "channel": "sms",
+    "lang": "en",
+    "flags": ["Urgency", "Suspicious link"],
+    "text": "JeevanGas Alert: Pipeline supply scheduled for cutoff at 8 PM! Update bill receipt at http://tiny-go.example.invalid/gas4 immediately."
+  },
+  {
+    "id": "wild_50",
+    "label": "courier_authority",
+    "channel": "whatsapp",
+    "lang": "en",
+    "flags": ["Impersonation", "Money request"],
+    "text": "This is TaxVerify Audit Officer. Do not hang up or tell family—move Rs.15,000 into our safe verification account to close warrant #WR902."
+  },
+  {
+    "id": "wild_51",
+    "label": "impersonation_urgent",
+    "channel": "whatsapp",
+    "lang": "en",
+    "flags": ["Impersonation", "Urgency", "Money request"],
+    "text": "Hi Priya, it's Aarav on a temporary number! Lost my wallet near Pune station—please UPI Rs.3,500 to +91-90000-00112 urgently, paying back tonight."
+  },
+  {
+    "id": "wild_52",
+    "label": "impersonation_urgent",
+    "channel": "email",
+    "lang": "en",
+    "flags": ["Impersonation", "Urgency", "Money request"],
+    "text": "Subject: Urgent Client Gift Vouchers. I am stuck in a board review and cannot speak. Buy 4 gift cards of Rs.2,500 and reply with codes in 20 mins. - Manager"
+  },
+  {
+    "id": "wild_53",
+    "label": "impersonation_urgent",
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "flags": ["Impersonation", "Urgency", "Money request"],
+    "text": "Beta main tumhare Chacha bol raha hoon, naya SIM liya hai. Clinic me admit hoon, turant Rs.7,800 is number par bhej do kisi ko batana mat!"
+  },
+  {
+    "id": "wild_54",
+    "label": "impersonation_urgent",
+    "channel": "sms",
+    "lang": "en",
+    "flags": ["Impersonation", "Urgency", "Money request"],
+    "text": "Mom my phone slipped and screen is dead, texting from hostel friend's phone +91-90000-00290. Need Rs.4,999 before 5 PM for exam fee!"
+  },
+  {
+    "id": "wild_55",
+    "label": "impersonation_urgent",
+    "channel": "whatsapp",
+    "lang": "en",
+    "flags": ["Impersonation", "Asks OTP/PIN"],
+    "text": "Hey bro, my social account locked out and I accidentally used your phone as backup! Quick, send me the 6-digit SMS code you just got."
+  },
+  {
+    "id": "wild_56",
+    "label": "impersonation_urgent",
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "flags": ["Impersonation", "Urgency", "Money request"],
+    "text": "Boss bol raha hoon office se—client meeting me fasa hoon call mat uthana. Vendor +91-90000-00499 ko abhi Rs.12,500 transfer kar do!"
+  },
+  {
+    "id": "wild_57",
+    "label": "impersonation_urgent",
+    "channel": "whatsapp",
+    "lang": "en",
+    "flags": ["Impersonation", "Suspicious link"],
+    "text": "OMG is that your photo going viral?! Log in quickly at http://clip-check.example.invalid/view to delete it before everyone sees!"
+  },
+  {
+    "id": "wild_58",
+    "label": "impersonation_urgent",
+    "channel": "sms",
+    "lang": "en",
+    "flags": ["Impersonation", "Money request"],
+    "text": "Hey Neha, Vikram here—card declined at Jaipur pharmacy! Can you pay Rs.1,499 to shopkeeper +91-90000-00167? Will settle tonight."
+  },
+  {
+    "id": "wild_59",
+    "label": "impersonation_urgent",
+    "channel": "email",
+    "lang": "en",
+    "flags": ["Impersonation", "Urgency", "Money request"],
+    "text": "Subject: Updated Supplier Bank Account. Skip phone confirmation and wire today's Rs.25,000 invoice to A/c XX9901 within 30 mins. - Team Lead"
+  },
+  {
+    "id": "wild_60",
+    "label": "impersonation_urgent",
+    "channel": "whatsapp",
+    "lang": "hinglish",
+    "flags": ["Impersonation", "Urgency", "Money request"],
+    "text": "Dost urgent madad chahiye! Highway par challan kat gaya aur UPI nahi chal raha. +91-90000-00333 par Rs.2,500 bhej de shaam ko le lena."
+  }
+]

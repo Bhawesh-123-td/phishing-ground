@@ -1,0 +1,42 @@
+{
+  "seed": 20260401,
+  "classes": [
+    "safe_legit",
+    "kyc_bank",
+    "upi_otp",
+    "prize_loan_job",
+    "courier_authority",
+    "impersonation_urgent"
+  ],
+  "templates_per_class": {
+    "safe_legit": 50,
+    "kyc_bank": 45,
+    "upi_otp": 45,
+    "prize_loan_job": 45,
+    "courier_authority": 45,
+    "impersonation_urgent": 45
+  },
+  "total_templates": 275,
+  "train_templates": 220,
+  "test_templates": 55,
+  "template_overlap": 0,
+  "train_count": 4800,
+  "test_count": 1200,
+  "total_messages": 6000,
+  "train_class_counts": {
+    "upi_otp": 800,
+    "kyc_bank": 800,
+    "prize_loan_job": 800,
+    "safe_legit": 800,
+    "courier_authority": 800,
+    "impersonation_urgent": 800
+  },
+  "test_class_counts": {
+    "prize_loan_job": 200,
+    "safe_legit": 200,
+    "impersonation_urgent": 200,
+    "upi_otp": 200,
+    "courier_authority": 200,
+    "kyc_bank": 200
+  }
+}

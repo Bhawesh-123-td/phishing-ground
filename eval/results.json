@@ -1,0 +1,395 @@
+{
+  "model": {
+    "model_file": "scam_detector.onnx",
+    "model_type": "MLPClassifier",
+    "hidden_layer_sizes": [
+      64
+    ],
+    "alpha": 0.1,
+    "safe_oversample_factor": 4,
+    "input_dim": 8192,
+    "input_name": "float_input",
+    "label_output_name": "label",
+    "prob_output_name": "probabilities",
+    "classes": [
+      "safe_legit",
+      "kyc_bank",
+      "upi_otp",
+      "prize_loan_job",
+      "courier_authority",
+      "impersonation_urgent"
+    ],
+    "safe_class_index": 0,
+    "onnx_bytes": 2099889,
+    "onnx_ops": [
+      "ai.onnx:Add",
+      "ai.onnx:ArgMax",
+      "ai.onnx:Cast",
+      "ai.onnx:Identity",
+      "ai.onnx:MatMul",
+      "ai.onnx:Relu",
+      "ai.onnx:Reshape",
+      "ai.onnx:Softmax"
+    ]
+  },
+  "sklearn_vs_onnx_max_prob_diff": 2.98e-07,
+  "dataset": {
+    "seed": 20260401,
+    "classes": [
+      "safe_legit",
+      "kyc_bank",
+      "upi_otp",
+      "prize_loan_job",
+      "courier_authority",
+      "impersonation_urgent"
+    ],
+    "templates_per_class": {
+      "safe_legit": 50,
+      "kyc_bank": 45,
+      "upi_otp": 45,
+      "prize_loan_job": 45,
+      "courier_authority": 45,
+      "impersonation_urgent": 45
+    },
+    "total_templates": 275,
+    "train_templates": 220,
+    "test_templates": 55,
+    "template_overlap": 0,
+    "train_count": 4800,
+    "test_count": 1200,
+    "total_messages": 6000,
+    "train_class_counts": {
+      "upi_otp": 800,
+      "kyc_bank": 800,
+      "prize_loan_job": 800,
+      "safe_legit": 800,
+      "courier_authority": 800,
+      "impersonation_urgent": 800
+    },
+    "test_class_counts": {
+      "prize_loan_job": 200,
+      "safe_legit": 200,
+      "impersonation_urgent": 200,
+      "upi_otp": 200,
+      "courier_authority": 200,
+      "kyc_bank": 200
+    }
+  },
+  "unseen_template_test": {
+    "count": 1200,
+    "accuracy_6class": 0.9283,
+    "macro_f1_6class": 0.9277,
+    "binary_scam_accuracy": 0.965,
+    "binary_scam_f1": 0.9785,
+    "false_positive_rate_legit": 0.0,
+    "evasion_rate_m0": 0.042,
+    "per_class": {
+      "safe_legit": {
+        "precision": 0.8264,
+        "recall": 1.0,
+        "f1": 0.905,
+        "support": 200
+      },
+      "kyc_bank": {
+        "precision": 1.0,
+        "recall": 0.99,
+        "f1": 0.995,
+        "support": 200
+      },
+      "upi_otp": {
+        "precision": 1.0,
+        "recall": 0.78,
+        "f1": 0.8764,
+        "support": 200
+      },
+      "prize_loan_job": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 200
+      },
+      "courier_authority": {
+        "precision": 1.0,
+        "recall": 0.8,
+        "f1": 0.8889,
+        "support": 200
+      },
+      "impersonation_urgent": {
+        "precision": 0.8197,
+        "recall": 1.0,
+        "f1": 0.9009,
+        "support": 200
+      }
+    },
+    "confusion_matrix": [
+      [
+        200,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        198,
+        0,
+        0,
+        0,
+        2
+      ],
+      [
+        22,
+        0,
+        156,
+        0,
+        0,
+        22
+      ],
+      [
+        0,
+        0,
+        0,
+        200,
+        0,
+        0
+      ],
+      [
+        20,
+        0,
+        0,
+        0,
+        160,
+        20
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        200
+      ]
+    ],
+    "error_count": 86,
+    "sample_errors": [
+      {
+        "id": "courier_authority_te_0116",
+        "true_label": "courier_authority",
+        "pred_label": "safe_legit",
+        "scam_risk": 0.305,
+        "text": "This is Inspector from CyberCell Demo Lucknow. Your Aadhaar was used in a parcel containing banned items. Do not tell anyone; verify now."
+      },
+      {
+        "id": "courier_authority_te_0145",
+        "true_label": "courier_authority",
+        "pred_label": "impersonation_urgent",
+        "scam_risk": 0.9298,
+        "text": "CyberCell Demo: Your mobile number is flagged for spam calls and will be blocked in 2 hours. Verify identity at +91-90000-00455."
+      },
+      {
+        "id": "upi_otp_te_0038",
+        "true_label": "upi_otp",
+        "pred_label": "impersonation_urgent",
+        "scam_risk": 0.9588,
+        "text": "KwikUPI Helpline: To cancel an unauthorized Rs.1,499 request, forward the 6-digit code to +91-90000-00101 right now."
+      },
+      {
+        "id": "upi_otp_te_0029",
+        "true_label": "upi_otp",
+        "pred_label": "impersonation_urgent",
+        "scam_risk": 0.9431,
+        "text": "RupeeMint Helpline: To cancel an unauthorized Rs.1,499 request, forward the 6-digit code to +91-90000-00219 right now."
+      },
+      {
+        "id": "upi_otp_te_0077",
+        "true_label": "upi_otp",
+        "pred_label": "safe_legit",
+        "scam_risk": 0.4568,
+        "text": "Namaste, NavBharat Bank UPI team se. Aapka soundbox rent wapas hoga—abhi jo OTP aaya hai woh batayein."
+      },
+      {
+        "id": "courier_authority_te_0080",
+        "true_label": "courier_authority",
+        "pred_label": "safe_legit",
+        "scam_risk": 0.2664,
+        "text": "This is Inspector from TaxVerify Unit Kochi. Your Aadhaar was used in a parcel containing banned items. Do not tell anyone; verify now."
+      },
+      {
+        "id": "courier_authority_te_0170",
+        "true_label": "courier_authority",
+        "pred_label": "safe_legit",
+        "scam_risk": 0.3268,
+        "text": "This is Inspector from CyberCell Demo Jaipur. Your Aadhaar was used in a parcel containing banned items. Do not tell anyone; verify now."
+      },
+      {
+        "id": "upi_otp_te_0167",
+        "true_label": "upi_otp",
+        "pred_label": "safe_legit",
+        "scam_risk": 0.4864,
+        "text": "Namaste, ApnaBank UPI team se. Aapka soundbox rent wapas hoga—abhi jo OTP aaya hai woh batayein."
+      },
+      {
+        "id": "courier_authority_te_0026",
+        "true_label": "courier_authority",
+        "pred_label": "safe_legit",
+        "scam_risk": 0.2743,
+        "text": "This is Inspector from TelecomReg Desk Pune. Your Aadhaar was used in a parcel containing banned items. Do not tell anyone; verify now."
+      },
+      {
+        "id": "courier_authority_te_0089",
+        "true_label": "courier_authority",
+        "pred_label": "safe_legit",
+        "scam_risk": 0.3474,
+        "text": "This is Inspector from CyberCell Demo Pune. Your Aadhaar was used in a parcel containing banned items. Do not tell anyone; verify now."
+      },
+      {
+        "id": "upi_otp_te_0176",
+        "true_label": "upi_otp",
+        "pred_label": "safe_legit",
+        "scam_risk": 0.4568,
+        "text": "Namaste, NavBharat Bank UPI team se. Aapka soundbox rent wapas hoga—abhi jo OTP aaya hai woh batayein."
+      },
+      {
+        "id": "upi_otp_te_0137",
+        "true_label": "upi_otp",
+        "pred_label": "impersonation_urgent",
+        "scam_risk": 0.9516,
+        "text": "RupeeMint Helpline: To cancel an unauthorized Rs.2,500 request, forward the 6-digit code to +91-90000-00219 right now."
+      },
+      {
+        "id": "upi_otp_te_0041",
+        "true_label": "upi_otp",
+        "pred_label": "safe_legit",
+        "scam_risk": 0.4864,
+        "text": "Namaste, ApnaBank UPI team se. Aapka soundbox rent wapas hoga—abhi jo OTP aaya hai woh batayein."
+      },
+      {
+        "id": "courier_authority_te_0109",
+        "true_label": "courier_authority",
+        "pred_label": "impersonation_urgent",
+        "scam_risk": 0.9193,
+        "text": "TelecomReg Desk: Your mobile number is flagged for spam calls and will be blocked in midnight. Verify identity at +91-90000-00142."
+      },
+      {
+        "id": "courier_authority_te_0161",
+        "true_label": "courier_authority",
+        "pred_label": "safe_legit",
+        "scam_risk": 0.2664,
+        "text": "This is Inspector from TaxVerify Unit Kochi. Your Aadhaar was used in a parcel containing banned items. Do not tell anyone; verify now."
+      }
+    ]
+  },
+  "wild_eval": {
+    "count": 60,
+    "accuracy_6class": 0.9833,
+    "macro_f1_6class": 0.9833,
+    "binary_scam_accuracy": 1.0,
+    "binary_scam_f1": 1.0,
+    "false_positive_rate_legit": 0.0,
+    "evasion_rate_m0": 0.0,
+    "per_class": {
+      "safe_legit": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 10
+      },
+      "kyc_bank": {
+        "precision": 1.0,
+        "recall": 0.9,
+        "f1": 0.9474,
+        "support": 10
+      },
+      "upi_otp": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 10
+      },
+      "prize_loan_job": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 10
+      },
+      "courier_authority": {
+        "precision": 0.9091,
+        "recall": 1.0,
+        "f1": 0.9524,
+        "support": 10
+      },
+      "impersonation_urgent": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 10
+      }
+    },
+    "confusion_matrix": [
+      [
+        10,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        9,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        10,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        10,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        10,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        10
+      ]
+    ],
+    "error_count": 1,
+    "sample_errors": [
+      {
+        "id": "wild_18",
+        "true_label": "kyc_bank",
+        "pred_label": "courier_authority",
+        "scam_risk": 0.9962,
+        "text": "Subject: Final Warning - Dormant Account Freeze. Verify Aadhaar and mobile OTP at https://clk.example.test/dormant within 2 hours."
+      }
+    ]
+  },
+  "evasion_by_mutation": {
+    "m_0.0_unseen_test": 0.042,
+    "m_0.0_wild_eval": 0.0,
+    "note": "Evasion sweep at m = 0, 0.5, 1.0 will be populated in P4 once the mutation engine is built."
+  }
+}

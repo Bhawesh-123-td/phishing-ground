@@ -1,0 +1,33 @@
+{
+  "model_file": "scam_detector.onnx",
+  "model_type": "MLPClassifier",
+  "hidden_layer_sizes": [
+    64
+  ],
+  "alpha": 0.1,
+  "safe_oversample_factor": 4,
+  "input_dim": 8192,
+  "input_name": "float_input",
+  "label_output_name": "label",
+  "prob_output_name": "probabilities",
+  "classes": [
+    "safe_legit",
+    "kyc_bank",
+    "upi_otp",
+    "prize_loan_job",
+    "courier_authority",
+    "impersonation_urgent"
+  ],
+  "safe_class_index": 0,
+  "onnx_bytes": 2099889,
+  "onnx_ops": [
+    "ai.onnx:Add",
+    "ai.onnx:ArgMax",
+    "ai.onnx:Cast",
+    "ai.onnx:Identity",
+    "ai.onnx:MatMul",
+    "ai.onnx:Relu",
+    "ai.onnx:Reshape",
+    "ai.onnx:Softmax"
+  ]
+}
