@@ -1,8 +1,15 @@
 import * as ort from 'onnxruntime-web/wasm';
 import { HASH_DIM, featurize, featurizeBatch } from './features.js';
 
+const LOCAL_OV_URL = 'http://127.0.0.1:8765';
+
 function resolvePublicUrl(relPath) {
   return new URL(relPath, document.baseURI).href;
+}
+
+function isLocalHostContext() {
+  const host = window.location.hostname;
+  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
 }
 
 function percentile(sorted, p) {
@@ -18,8 +25,20 @@ export class OnDeviceScorer {
     this.ready = false;
     this.loading = false;
     this.error = null;
-    this.latencies = [];
-    this.provider = 'wasm';
+    this.latenciesByEngine = {
+      wasm: [],
+      openvino: [],
+    };
+    this.engine = 'wasm'; // 'wasm' | 'openvino'
+    this.localServer = {
+      checked: false,
+      available: false,
+      isLocalOrigin: isLocalHostContext(),
+      info: null,
+      reason: isLocalHostContext()
+        ? 'Checking local OpenVINO server...'
+        : 'Disabled on hosted static build. Run locally with python server/app.py to enable.',
+    };
   }
 
   async init() {
@@ -59,28 +78,92 @@ export class OnDeviceScorer {
     }
   }
 
-  recordLatency(ms) {
-    this.latencies.push(ms);
-    if (this.latencies.length > 200) {
-      this.latencies.shift();
+  async probeLocalOpenVino() {
+    if (!isLocalHostContext()) {
+      this.localServer = {
+        checked: true,
+        available: false,
+        isLocalOrigin: false,
+        info: null,
+        reason: 'Hosted static build: Browser WASM only. Run locally with python server/app.py to enable Local OpenVINO.',
+      };
+      this.engine = 'wasm';
+      return this.localServer;
+    }
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 900);
+    try {
+      const resp = await fetch(`${LOCAL_OV_URL}/health`, {
+        method: 'GET',
+        signal: controller.signal,
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const info = await resp.json();
+      if (info.status === 'ok' && info.engine === 'openvino') {
+        this.localServer = {
+          checked: true,
+          available: true,
+          isLocalOrigin: true,
+          info,
+          reason: `Connected to local OpenVINO ${info.openvino_version} on ${info.cpu_name}`,
+        };
+      } else {
+        throw new Error('Unexpected /health payload');
+      }
+    } catch {
+      this.localServer = {
+        checked: true,
+        available: false,
+        isLocalOrigin: true,
+        info: null,
+        reason: 'Local OpenVINO server not detected on 127.0.0.1:8765. Start with: .\\.venv\\Scripts\\python.exe server/app.py',
+      };
+      if (this.engine === 'openvino') {
+        this.engine = 'wasm';
+      }
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+    return this.localServer;
+  }
+
+  setEngine(nextEngine) {
+    if (nextEngine === 'openvino' && !this.localServer.available) {
+      return false;
+    }
+    if (nextEngine === 'wasm' || nextEngine === 'openvino') {
+      this.engine = nextEngine;
+      return true;
+    }
+    return false;
+  }
+
+  recordLatency(ms, engine = this.engine) {
+    const arr = this.latenciesByEngine[engine] || this.latenciesByEngine.wasm;
+    arr.push(ms);
+    if (arr.length > 200) {
+      arr.shift();
     }
   }
 
-  getLatencyStats() {
-    if (this.latencies.length === 0) {
-      return { count: 0, lastMs: null, p50Ms: null, p95Ms: null };
+  getLatencyStats(engine = this.engine) {
+    const arr = this.latenciesByEngine[engine] || [];
+    if (arr.length === 0) {
+      return { engine, count: 0, lastMs: null, p50Ms: null, p95Ms: null };
     }
-    const sorted = [...this.latencies].sort((a, b) => a - b);
-    const lastMs = this.latencies[this.latencies.length - 1];
+    const sorted = [...arr].sort((a, b) => a - b);
+    const lastMs = arr[arr.length - 1];
     return {
-      count: this.latencies.length,
+      engine,
+      count: arr.length,
       lastMs,
       p50Ms: percentile(sorted, 50),
       p95Ms: percentile(sorted, 95),
     };
   }
 
-  async runBatchVectors(flatData, batchSize) {
+  async runBatchVectorsWasm(flatData, batchSize) {
     if (!this.ready || !this.session || !this.meta) {
       await this.init();
     }
@@ -91,13 +174,47 @@ export class OnDeviceScorer {
     const t0 = performance.now();
     const outputs = await this.session.run({ [inputName]: inputTensor });
     const latencyMs = performance.now() - t0;
-    this.recordLatency(latencyMs);
+    this.recordLatency(latencyMs, 'wasm');
 
     const probTensor = outputs[probName];
     return {
       probsFlat: probTensor.data,
       numClasses: this.meta.classes.length,
       latencyMs,
+      engineUsed: 'wasm',
+    };
+  }
+
+  async runBatchTextsOpenVino(texts) {
+    const t0 = performance.now();
+    const resp = await fetch(`${LOCAL_OV_URL}/score`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ texts }),
+    });
+    if (!resp.ok) {
+      throw new Error(`Local OpenVINO server returned ${resp.status}`);
+    }
+    const data = await resp.json();
+    const roundTripMs = performance.now() - t0;
+    const inferMs = typeof data.latency_ms === 'number' ? data.latency_ms : roundTripMs;
+    this.recordLatency(inferMs, 'openvino');
+
+    const numClasses = data.classes.length;
+    const flat = new Float32Array(data.probs.length * numClasses);
+    for (let i = 0; i < data.probs.length; i += 1) {
+      for (let c = 0; c < numClasses; c += 1) {
+        flat[i * numClasses + c] = data.probs[i][c];
+      }
+    }
+    if (!this.meta) {
+      this.meta = { classes: data.classes, safe_class_index: data.safe_class_index };
+    }
+    return {
+      probsFlat: flat,
+      numClasses,
+      latencyMs: inferMs,
+      engineUsed: 'openvino',
     };
   }
 
@@ -125,13 +242,19 @@ export class OnDeviceScorer {
   }
 
   async scoreMessage(text) {
-    const vec = featurize(text);
-    const { probsFlat, numClasses, latencyMs } = await this.runBatchVectors(vec, 1);
-    const parsed = this.parseProbRow(probsFlat, 0, numClasses);
+    let run;
+    if (this.engine === 'openvino' && this.localServer.available) {
+      run = await this.runBatchTextsOpenVino([text]);
+    } else {
+      const vec = featurize(text);
+      run = await this.runBatchVectorsWasm(vec, 1);
+    }
+    const parsed = this.parseProbRow(run.probsFlat, 0, run.numClasses);
     return {
       ...parsed,
-      latencyMs,
-      stats: this.getLatencyStats(),
+      engineUsed: run.engineUsed,
+      latencyMs: run.latencyMs,
+      stats: this.getLatencyStats(run.engineUsed),
     };
   }
 
@@ -149,15 +272,20 @@ export class OnDeviceScorer {
       variants.push(omitted);
     }
 
-    const { data, dims } = featurizeBatch(variants);
-    const { probsFlat, numClasses, latencyMs } = await this.runBatchVectors(data, dims[0]);
-    const base = this.parseProbRow(probsFlat, 0, numClasses);
+    let run;
+    if (this.engine === 'openvino' && this.localServer.available) {
+      run = await this.runBatchTextsOpenVino(variants);
+    } else {
+      const { data, dims } = featurizeBatch(variants);
+      run = await this.runBatchVectorsWasm(data, dims[0]);
+    }
 
+    const base = this.parseProbRow(run.probsFlat, 0, run.numClasses);
     const wordAttributions = rawWords.map((token, idx) => {
       if (idx >= activeWords.length) {
         return { index: idx, token, delta: 0 };
       }
-      const occ = this.parseProbRow(probsFlat, idx + 1, numClasses);
+      const occ = this.parseProbRow(run.probsFlat, idx + 1, run.numClasses);
       return {
         index: idx,
         token,
@@ -177,9 +305,10 @@ export class OnDeviceScorer {
 
     return {
       ...base,
-      batchSize: dims[0],
-      latencyMs,
-      stats: this.getLatencyStats(),
+      engineUsed: run.engineUsed,
+      batchSize: variants.length,
+      latencyMs: run.latencyMs,
+      stats: this.getLatencyStats(run.engineUsed),
       wordAttributions,
       topScamWords: sortedScam,
       topSafeWords: sortedSafe,

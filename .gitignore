@@ -20,3 +20,6 @@ Thumbs.db
 
 # Staged from node_modules/onnxruntime-web/dist via predev/prebuild/postinstall
 public/ort/
+
+# Generated OpenVINO IR (reproduced via python intel/benchmark_openvino.py)
+intel/ir/

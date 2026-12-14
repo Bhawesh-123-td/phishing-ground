@@ -1,26 +1,23 @@
 # Phishing Ground — Progress Log
 
-## P0: Setup (Completed)
-- Verified CPU (`Intel(R) Core(TM) i7-8550U CPU @ 1.80GHz`), Python `3.11.16` (`.venv`), Node `v25.2.1`, npm `11.6.2`, Git `2.54.0.windows.1`.
-- Scaffolded `phishing-ground/`, Vite (`base: './'`), dark placeholder UI, `docs/PLAN.md`, `.gitignore`, git init & commit `2b31cd9`.
+## P0–P2.5 (Completed)
+- P0 (`2b31cd9`): Env check, repo scaffold, Python 3.11 `.venv`, Vite (`base: './'`).
+- P1 (`513d166`): 275 fictional templates, 6,000-msg template-split dataset, 60 wild msgs, Python/JS FNV-1a parity (`0.00e+00`), `MLPClassifier` -> pure core-`ai.onnx` ONNX (`2.09 MB`, `eval/results.json`).
+- P2 (`96e24d0`): Local-WASM `onnxruntime-web@1.31.1`, batched word-occlusion Scan, adaptive family sampler, Suraksha Desk UI (Levels 1–3).
+- P2.5 (`bd5956f`): `netlify.toml`, GitHub Pages workflow, `docs/DEPLOY.md`, ORT-Web Node parity test (`max prob diff = 2.38e-7`).
 
-## P1: Data + Model + Parity (Completed)
-- Built 275 fictional templates across 6 classes (`data/templates.py`), generated `data/train.jsonl` (4,800) + `data/test.jsonl` (1,200, 0 template overlap), and authored 60 hand-written messages in `data/wild_eval.json`.
-- Verified Python & JS FNV-1a 8192-bucket parity (`max_diff = 0.00e+00`).
-- Trained `MLPClassifier` and exported pure core-`ai.onnx` `public/models/scam_detector.onnx` (`2,099,889` bytes, `sklearn vs ONNX max prob diff = 2.98e-07`); logged evaluation in `eval/results.json`. Commit `513d166`.
+## P3: Intel Proof — MUST + SHOULD (Completed)
+- Installed `openvino==2026.5.1`, `fastapi==0.168.0`, `uvicorn==0.57.0` in `.venv` (`intel/requirements.txt`).
+- Created `intel/benchmark_openvino.py`: converts `scam_detector.onnx` to FP32 OpenVINO IR, verifies exact parity vs ONNX Runtime CPU across all 60 wild messages (`max_prob_diff = 2.38e-07`, `0` argmax mismatches), queries OpenVINO `FULL_DEVICE_NAME` (`Intel(R) Core(TM) i7-8550U CPU @ 1.80GHz`), and benchmarks ORT CPU vs OpenVINO CPU at batch sizes 1, 8, 32 into `public/benchmarks.json`.
+  - Measured p50 latency:
+    - Batch 1: ORT `0.087 ms` vs OpenVINO `0.374 ms` (`0.23x`)
+    - Batch 8: ORT `0.122 ms` vs OpenVINO `1.091 ms` (`0.11x`)
+    - Batch 32: ORT `0.277 ms` vs OpenVINO `1.370 ms` (`0.20x`)
+  - Truthfully reported in `public/benchmarks.json` and the UI that OpenVINO CPU was not faster than ONNX Runtime CPU on this small dynamic-batch 2-layer MLP (both run in ~0.1–1.5 ms per batch).
+- Built `src/ui/under_the_hood.js` ("Under the Hood" panel) displaying live session latency, measured Intel CPU benchmark table, hardware/version metadata, parity proof, and Engine toggle.
+- Built optional local FastAPI OpenVINO server (`server/app.py`, `127.0.0.1:8765`, `/health` + `/score`) and Engine toggle (`Browser WASM` / `Local OpenVINO`) that probes `/health` only on localhost and disables gracefully with a tooltip on hosted static builds.
 
-## P2: Game Core — MUST (Completed)
-- Installed `onnxruntime-web@1.31.1` and added `scripts/stage-ort.mjs` (`postinstall`, `predev`, `prebuild`) so `ort-wasm-simd-threaded.mjs` and `.wasm` are served locally from `public/ort/` with zero CDN calls.
-- Implemented `src/ai/scorer.js` (`OnDeviceScorer`) with `performance.now()` latency tracking (`last`, `p50`, `p95`) and single-call batched word-occlusion explanations (`explainWithOcclusion`).
-- Built `src/data/game_messages.json` (204 curated unseen-template + wild messages), `src/game/levels.js` (Levels 1–3), `src/game/sampler.js`, `src/game/scoring.js`, and Suraksha Desk dark UI. Commit `96e24d0`.
-
-## P2.5: Deploy v0 (Completed)
-- Added `netlify.toml` (Node 22, `npm run build`, `dist`, Cache-Control headers for `/ort/*` and `/models/*`) and `.github/workflows/deploy-pages.yml` (GitHub Actions Pages workflow).
-- Wrote `docs/DEPLOY.md` with step-by-step GitHub push, Netlify (primary) and GitHub Pages (backup) deploy instructions, post-deploy verification checklist, and troubleshooting.
-- Verified `npm run build` (`dist/`: 9 files, 32,026,096 bytes) and added `training/test_ortweb_node.mjs` + `training/make_ort_reference.py`: ORT-Web (WASM, Node) matched Python ORT across all 60 wild messages (`max prob diff = 2.38e-7`, `0` argmax mismatches) and ran a 19-variant occlusion batch in one call.
-- Note: automated browser verification of `dist/` was stopped by the user; verify live loading in your own browser using the checklist in `docs/DEPLOY.md`.
-
-## Next: P3 Intel Proof (MUST + SHOULD)
-- Install `openvino` in `.venv`, write `intel/benchmark_openvino.py` to convert ONNX -> OpenVINO IR, verify output parity vs ONNX Runtime CPU, and benchmark batch sizes 1, 8, 32 (warmup + many reps, p50/p95 latency & throughput) -> `public/benchmarks.json`.
-- Add the "Under the hood" panel showing live latency + measured benchmarks.
-- SHOULD: add optional local FastAPI OpenVINO server (`server/app.py`) + Engine toggle (`Browser WASM` / `Local OpenVINO`).
+## Next: P4 Depth (SHOULD)
+- Implement adaptive Scammer AI mutation engine (`m in [0,1]`: letter spacing, leetspeak, emoji padding, Hinglish rewording, link-shortener style, urgency rewording) raising `m` when recent accuracy > 80% and lowering below 50%.
+- Add Levels 4–5 (Gig Worker, First-Time UPI User), between-level Learn cards (3 conservative safety tips + cybercrime.gov.in / 1930), and End-screen Skill Report.
+- Run evasion evaluation at `m = 0, 0.5, 1.0` and update `eval/results.json`.

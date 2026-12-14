@@ -9,6 +9,7 @@ import {
 } from './game/sampler.js';
 import { evaluateAnswer, formatRupees } from './game/scoring.js';
 import { OnDeviceScorer } from './ai/scorer.js';
+import { loadBenchmarksJson, renderUnderTheHoodPanel } from './ui/under_the_hood.js';
 
 const CHANNEL_META = {
   sms: { icon: '💬', label: 'SMS' },
@@ -45,7 +46,10 @@ const state = {
 
   modelStatus: 'loading', // 'loading' | 'ready' | 'error'
   modelError: null,
-  latencyStats: { count: 0, lastMs: null, p50Ms: null, p95Ms: null },
+  latencyStats: { engine: 'wasm', count: 0, lastMs: null, p50Ms: null, p95Ms: null },
+  showUnderHood: false,
+  benchmarks: null,
+  benchmarksError: null,
 };
 
 let timerHandle = null;
@@ -288,7 +292,8 @@ function renderTopbar() {
 
   let aiPill = `<span class="pill">⏳ Loading On-Device AI...</span>`;
   if (state.modelStatus === 'ready') {
-    aiPill = `<span class="pill pill-ready">⚡ ORT-Web WASM Ready${latPill}</span>`;
+    const engLabel = scorer.engine === 'openvino' ? 'Local OpenVINO' : 'ORT-Web WASM';
+    aiPill = `<span class="pill pill-ready">⚡ ${engLabel} Ready${latPill}</span>`;
   } else if (state.modelStatus === 'error') {
     aiPill = `<span class="pill pill-error">⚠ AI Unavailable (Manual Mode)</span>`;
   }
@@ -305,6 +310,9 @@ function renderTopbar() {
       <div class="header-pills">
         <span class="pill pill-privacy">🔒 On-Device Only · Never Sent to Server</span>
         ${aiPill}
+        <button type="button" id="toggle-uth-btn" class="btn-chip ${state.showUnderHood ? 'active' : ''}" aria-expanded="${state.showUnderHood ? 'true' : 'false'}">
+          ⚙️ Under the Hood
+        </button>
       </div>
     </header>
   `;
@@ -361,6 +369,29 @@ function renderSidebar() {
           <input type="checkbox" id="timer-toggle" ${state.timerEnabled ? 'checked' : ''} />
         </label>
         <div>
+          <span style="display:block;color:var(--muted);margin-bottom:0.35rem;">AI Engine:</span>
+          <div class="engine-toggle" role="group" aria-label="AI inference engine">
+            <button
+              type="button"
+              class="btn-chip ${scorer.engine === 'wasm' ? 'active' : ''}"
+              data-engine="wasm"
+              aria-pressed="${scorer.engine === 'wasm' ? 'true' : 'false'}"
+            >
+              WASM
+            </button>
+            <button
+              type="button"
+              class="btn-chip ${scorer.engine === 'openvino' ? 'active' : ''}"
+              data-engine="openvino"
+              aria-pressed="${scorer.engine === 'openvino' ? 'true' : 'false'}"
+              ${scorer.localServer.available ? '' : 'disabled'}
+              title="${escapeHtml(scorer.localServer.reason)}"
+            >
+              OpenVINO
+            </button>
+          </div>
+        </div>
+        <div>
           <span style="display:block;color:var(--muted);margin-bottom:0.35rem;">Switch Level (1–3):</span>
           <div class="level-tabs">${levelButtons}</div>
         </div>
@@ -410,8 +441,10 @@ function renderPlayArea() {
 
   const latText =
     state.latencyStats.count > 0
-      ? `Last: ${state.latencyStats.lastMs.toFixed(2)} ms · p50: ${state.latencyStats.p50Ms.toFixed(2)} ms`
-      : 'Local WASM ready';
+      ? `Last (${scorer.engine === 'openvino' ? 'OV' : 'WASM'}): ${state.latencyStats.lastMs.toFixed(2)} ms · p50: ${state.latencyStats.p50Ms.toFixed(2)} ms`
+      : scorer.engine === 'openvino'
+        ? 'Local OpenVINO ready'
+        : 'Local WASM ready';
 
   let feedbackHtml = '';
   if (state.feedback) {
@@ -541,6 +574,31 @@ function renderLevelEnd() {
 }
 
 function bindEvents() {
+  document.getElementById('toggle-uth-btn')?.addEventListener('click', () => {
+    state.showUnderHood = !state.showUnderHood;
+    render();
+  });
+
+  document.getElementById('close-uth-btn')?.addEventListener('click', () => {
+    state.showUnderHood = false;
+    render();
+  });
+
+  document.querySelectorAll('[data-engine]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.getAttribute('data-engine');
+      if (scorer.setEngine(next)) {
+        state.latencyStats = scorer.getLatencyStats(scorer.engine);
+        render();
+      }
+    });
+  });
+
+  document.getElementById('recheck-ov-btn')?.addEventListener('click', async () => {
+    await scorer.probeLocalOpenVino();
+    render();
+  });
+
   document.getElementById('timer-toggle')?.addEventListener('change', (e) => {
     state.timerEnabled = e.target.checked;
     if (state.timerEnabled) {
@@ -580,8 +638,16 @@ function bindEvents() {
 function render() {
   const root = document.getElementById('app');
   const mainBody = state.screen === 'play' ? renderPlayArea() : renderLevelEnd();
+  const uthHtml = state.showUnderHood
+    ? renderUnderTheHoodPanel({
+        scorer,
+        benchmarks: state.benchmarks,
+        benchmarksError: state.benchmarksError,
+      })
+    : '';
   root.innerHTML = `
     ${renderTopbar()}
+    ${uthHtml}
     <main class="desk-grid">
       ${renderSidebar()}
       ${mainBody}
@@ -617,10 +683,24 @@ window.addEventListener('keydown', (e) => {
 
 async function boot() {
   startLevel(0);
+
+  loadBenchmarksJson()
+    .then((b) => {
+      state.benchmarks = b;
+      render();
+    })
+    .catch((err) => {
+      state.benchmarksError = err instanceof Error ? err.message : String(err);
+      render();
+    });
+
+  scorer.probeLocalOpenVino().then(() => {
+    render();
+  });
+
   try {
     await scorer.init();
     state.modelStatus = 'ready';
-    // Warm up with a silent single vector so first Scan latency reflects steady-state inference
     const warm = await scorer.scoreMessage(state.currentMessage.text);
     state.latencyStats = warm.stats;
   } catch (err) {

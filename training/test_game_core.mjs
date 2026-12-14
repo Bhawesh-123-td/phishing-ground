@@ -122,17 +122,20 @@ if (falseAlarm.outcome !== 'false_alarm' || falseAlarm.savingsDelta !== -lv1.fal
   throw new Error(`False alarm evaluation failed: ${JSON.stringify(falseAlarm)}`);
 }
 
-// Check frontend source files for zero external http(s) CDN URLs
+// Check frontend source files for zero external http(s) CDN URLs (loopback 127.0.0.1 allowed for optional local OpenVINO)
 const uiFiles = [
   'index.html',
   'src/style.css',
   'src/main.js',
   'src/ai/scorer.js',
   'src/ai/features.js',
+  'src/ui/under_the_hood.js',
 ];
 for (const rel of uiFiles) {
   const content = fs.readFileSync(path.join(root, rel), 'utf-8');
-  const extUrls = content.match(/https?:\/\/[^\s'"`)]+/gi) || [];
+  const extUrls = (content.match(/https?:\/\/[^\s'"`)]+/gi) || []).filter(
+    (u) => !u.startsWith('http://127.0.0.1:8765'),
+  );
   if (extUrls.length > 0) {
     throw new Error(`External URL found in ${rel}: ${extUrls.join(', ')}`);
   }
