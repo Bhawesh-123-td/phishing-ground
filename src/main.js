@@ -235,7 +235,7 @@ async function runCoPilotScan() {
   state.scanning = true;
   render();
   try {
-    if (!scorer.ready) {
+    if (scorer.engine === 'wasm' && !scorer.ready) {
       await scorer.init();
       state.modelStatus = 'ready';
     }
@@ -244,8 +244,26 @@ async function runCoPilotScan() {
     state.scanOutput = out;
     state.latencyStats = out.stats;
   } catch (err) {
-    state.modelStatus = 'error';
-    state.modelError = err instanceof Error ? err.message : String(err);
+    // If Local OpenVINO stopped mid-session, fall back gracefully to Browser WASM
+    if (scorer.engine === 'openvino') {
+      scorer.localServer.available = false;
+      scorer.localServer.reason = 'Local OpenVINO server disconnected; switched back to Browser WASM.';
+      scorer.setEngine('wasm');
+      try {
+        if (!scorer.ready) await scorer.init();
+        const out = await scorer.explainWithOcclusion(state.currentDisplayText);
+        state.scansLeft -= 1;
+        state.scanOutput = out;
+        state.latencyStats = out.stats;
+        state.modelStatus = 'ready';
+      } catch (wasmErr) {
+        state.modelStatus = 'error';
+        state.modelError = wasmErr instanceof Error ? wasmErr.message : String(wasmErr);
+      }
+    } else {
+      state.modelStatus = 'error';
+      state.modelError = err instanceof Error ? err.message : String(err);
+    }
   } finally {
     state.scanning = false;
     render();
@@ -526,7 +544,12 @@ function renderPlayArea() {
     <section class="panel" aria-label="Citizen inbox">
       ${
         state.modelStatus === 'error'
-          ? `<div class="alert-banner"><strong>On-Device AI notice:</strong> ${escapeHtml(state.modelError || 'Model failed to load')}. You can still play all levels manually!</div>`
+          ? `<div class="alert-banner" role="alert">
+              <div class="uth-row-between">
+                <span><strong>On-Device AI Co-pilot unavailable:</strong> ${escapeHtml(state.modelError || 'The local model failed to load.')} All 5 levels remain fully playable in manual mode.</span>
+                <button type="button" id="retry-ai-btn" class="btn-chip">↻ Retry AI Load</button>
+              </div>
+            </div>`
           : ''
       }
       <div class="inbox-top">
@@ -680,6 +703,22 @@ function bindEvents() {
     });
   });
 
+  document.getElementById('retry-ai-btn')?.addEventListener('click', async () => {
+    state.modelStatus = 'loading';
+    state.modelError = null;
+    render();
+    try {
+      await scorer.init();
+      state.modelStatus = 'ready';
+      const warm = await scorer.scoreMessage(state.currentDisplayText);
+      state.latencyStats = warm.stats;
+    } catch (err) {
+      state.modelStatus = 'error';
+      state.modelError = err instanceof Error ? err.message : String(err);
+    }
+    render();
+  });
+
   document.getElementById('scan-btn')?.addEventListener('click', runCoPilotScan);
   document.getElementById('btn-safe')?.addEventListener('click', () => submitVerdict('safe'));
   document.getElementById('btn-scam')?.addEventListener('click', () => submitVerdict('scam'));
@@ -732,9 +771,10 @@ function render() {
         })
       : '';
   root.innerHTML = `
+    <a class="skip-link" href="#main-desk">Skip to Suraksha Desk</a>
     ${renderTopbar()}
     ${uthHtml}
-    <main class="desk-grid">
+    <main id="main-desk" class="desk-grid">
       ${renderSidebar()}
       <div>${mainBody}</div>
     </main>
@@ -744,6 +784,14 @@ function render() {
 
 window.addEventListener('keydown', (e) => {
   if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+
+  if (e.key === 'Escape' && state.showUnderHood) {
+    e.preventDefault();
+    state.showUnderHood = false;
+    render();
+    return;
+  }
+
   if (state.screen !== 'play') return;
 
   const k = e.key.toLowerCase();
