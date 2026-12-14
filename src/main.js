@@ -7,22 +7,33 @@ import {
   pickNextMessage,
   recordFamilyOutcome,
 } from './game/sampler.js';
-import { evaluateAnswer, formatRupees } from './game/scoring.js';
+import { evaluateAnswer, formatRupees, streakMultiplier } from './game/scoring.js';
 import { mutateMessage, updateMutationIntensity } from './game/mutator.js';
+import {
+  isMuted,
+  playCorrect,
+  playLevelClear,
+  playPing,
+  playScan,
+  playWrong,
+  setMuted,
+} from './game/sfx.js';
 import { OnDeviceScorer } from './ai/scorer.js';
 import { loadBenchmarksJson, renderUnderTheHoodPanel } from './ui/under_the_hood.js';
 import { renderLearnCard, renderSkillReportScreen } from './ui/skill_report.js';
 
 const CHANNEL_META = {
-  sms: { icon: '💬', label: 'SMS' },
-  whatsapp: { icon: '📱', label: 'Chat' },
-  email: { icon: '✉️', label: 'Email' },
+  sms: { icon: '💬', label: 'SMS', css: 'ch-sms' },
+  whatsapp: { icon: '📱', label: 'Chat', css: 'ch-whatsapp' },
+  email: { icon: '✉️', label: 'Email', css: 'ch-email' },
 };
+
+const PERSONA_AVATARS = ['👵🏽', '🧑🏽‍🎓', '👨🏽‍💼', '🛵', '👩🏽‍🏫'];
 
 const scorer = new OnDeviceScorer();
 
 const state = {
-  screen: 'play', // 'play' | 'level_end' | 'skill_report'
+  screen: 'title', // 'title' | 'play' | 'level_end' | 'skill_report'
   levelIndex: 0,
   score: 0,
   streak: 0,
@@ -30,6 +41,8 @@ const state = {
   timerEnabled: true,
   secondsLeft: LEVELS[0].secondsPerMessage,
   timerExpired: false,
+  soundMuted: false,
+  lastHitShake: false,
 
   familyStats: createFamilyStats(),
   recentOutcomes: [],
@@ -112,7 +125,7 @@ function updateTimerDom() {
   label.textContent = state.timerExpired ? '0s (no speed bonus)' : `${state.secondsLeft}s`;
 }
 
-function loadNextMessage() {
+function loadNextMessage(playSound = true) {
   const level = LEVELS[state.levelIndex];
   const picked = pickNextMessage({
     bank: MESSAGE_BANK,
@@ -134,7 +147,9 @@ function loadNextMessage() {
   state.scanOutput = null;
   state.scanning = false;
   state.feedback = null;
+  state.lastHitShake = false;
   startTimer();
+  if (playSound) playPing();
 }
 
 function startLevel(idx) {
@@ -150,7 +165,7 @@ function startLevel(idx) {
   state.mutationIntensity = Math.round(state.mutationIntensity * 100) / 100;
   state.peakMutation = Math.max(state.peakMutation, state.mutationIntensity);
   state.safeSlots = generateSafeSlots(level.roundSize, level.safeCount);
-  loadNextMessage();
+  loadNextMessage(true);
   render();
 }
 
@@ -186,6 +201,13 @@ function submitVerdict(choice) {
   state.streak = result.nextStreak;
   state.bestStreak = Math.max(state.bestStreak, state.streak);
   state.feedback = result;
+  state.lastHitShake = !result.verdictCorrect;
+
+  if (result.verdictCorrect) {
+    playCorrect();
+  } else {
+    playWrong();
+  }
 
   if (state.currentMessage.is_scam) {
     recordFamilyOutcome(state.familyStats, state.currentMessage.family, result.verdictCorrect);
@@ -220,11 +242,12 @@ function advanceMessage() {
     stopTimer();
     const isFinalLevel = state.levelIndex === LEVELS.length - 1;
     state.screen = isFinalLevel ? 'skill_report' : 'level_end';
+    if (state.savings > 0) playLevelClear();
     render();
     return;
   }
   state.messageIndex += 1;
-  loadNextMessage();
+  loadNextMessage(true);
   render();
 }
 
@@ -233,6 +256,7 @@ async function runCoPilotScan() {
   if (state.modelStatus === 'error') return;
 
   state.scanning = true;
+  playScan();
   render();
   try {
     if (scorer.engine === 'wasm' && !scorer.ready) {
@@ -244,7 +268,6 @@ async function runCoPilotScan() {
     state.scanOutput = out;
     state.latencyStats = out.stats;
   } catch (err) {
-    // If Local OpenVINO stopped mid-session, fall back gracefully to Browser WASM
     if (scorer.engine === 'openvino') {
       scorer.localServer.available = false;
       scorer.localServer.reason = 'Local OpenVINO server disconnected; switched back to Browser WASM.';
@@ -322,13 +345,13 @@ function renderScanPanel() {
         <span class="latency-text">Batched ${out.batchSize} variants in ${out.latencyMs.toFixed(2)} ms</span>
       </div>
       <div>
-        <strong style="font-size:0.8rem;color:var(--muted);">Word-occlusion drivers (1 batched ORT-Web call):</strong>
+        <strong style="font-size:0.78rem;color:var(--muted);">Word-occlusion drivers (1 batched inference call):</strong>
         <div class="word-pills">
           ${scamPills || '<span class="word-pill">No strong scam tokens</span>'}
           ${safePills}
         </div>
       </div>
-      <p class="scan-note">Co-pilot scores text on-device only. Verify links, OTP requests, and urgency yourself.</p>
+      <p class="scan-note">Co-pilot runs 100% on-device. Scammers at high mutation can fool AI—always verify yourself.</p>
     </div>
   `;
 }
@@ -337,29 +360,32 @@ function renderTopbar() {
   const lat = state.latencyStats;
   const latPill =
     lat.count > 0
-      ? ` · p50 ${lat.p50Ms.toFixed(2)}ms / p95 ${lat.p95Ms.toFixed(2)}ms`
+      ? ` · p50 ${lat.p50Ms.toFixed(2)}ms`
       : '';
 
-  let aiPill = `<span class="pill">⏳ Loading On-Device AI...</span>`;
+  let aiPill = `<span class="pill">⏳ Loading AI...</span>`;
   if (state.modelStatus === 'ready') {
-    const engLabel = scorer.engine === 'openvino' ? 'Local OpenVINO' : 'ORT-Web WASM';
-    aiPill = `<span class="pill pill-ready">⚡ ${engLabel} Ready${latPill}</span>`;
+    const engLabel = scorer.engine === 'openvino' ? 'OpenVINO' : 'ORT-Web WASM';
+    aiPill = `<span class="pill pill-ready">⚡ ${engLabel}${latPill}</span>`;
   } else if (state.modelStatus === 'error') {
-    aiPill = `<span class="pill pill-error">⚠ AI Unavailable (Manual Mode)</span>`;
+    aiPill = `<span class="pill pill-error">⚠ Manual Mode</span>`;
   }
 
   return `
     <header class="topbar">
-      <div class="brand">
+      <div class="brand" id="brand-home" role="button" tabindex="0" title="Return to Title Screen">
         <span class="logo" aria-hidden="true">SD</span>
         <div>
-          <h1>Phishing Ground — Suraksha Desk</h1>
-          <p>Train your instincts against scams · Powered by On-Device AI</p>
+          <h1>Phishing Ground</h1>
+          <p>Suraksha Desk · Scam Defense Trainer</p>
         </div>
       </div>
       <div class="header-pills">
-        <span class="pill pill-privacy">🔒 On-Device Only · Never Sent to Server</span>
+        <span class="pill pill-privacy">🔒 100% On-Device</span>
         ${aiPill}
+        <button type="button" id="mute-btn" class="btn-chip" aria-pressed="${state.soundMuted ? 'true' : 'false'}" title="Toggle sound effects">
+          ${state.soundMuted ? '🔇 Muted' : '🔊 SFX'}
+        </button>
         <button type="button" id="toggle-uth-btn" class="btn-chip ${state.showUnderHood ? 'active' : ''}" aria-expanded="${state.showUnderHood ? 'true' : 'false'}">
           ⚙️ Under the Hood
         </button>
@@ -368,22 +394,111 @@ function renderTopbar() {
   `;
 }
 
+function renderTitleScreen() {
+  const cases = LEVELS.map((lv, idx) => `
+    <button type="button" class="case-card" data-start-level="${idx}">
+      <span class="case-avatar" aria-hidden="true">${PERSONA_AVATARS[idx] || '🛡️'}</span>
+      <span class="level-tag" style="display:block;">Case 0${lv.id}</span>
+      <h3>${escapeHtml(lv.personaName)}</h3>
+      <p>${escapeHtml(lv.personaRole)}</p>
+      <p style="margin-top:0.35rem;color:var(--accent);font-weight:700;">${escapeHtml(lv.title)}</p>
+      <p style="margin-top:0.2rem;">Savings: ${formatRupees(lv.startingSavings)}</p>
+    </button>
+  `).join('');
+
+  return `
+    <section class="title-hero" aria-label="Game start screen">
+      <span class="hero-kicker">🛡️ Game for Good 2026 · On-Device AI Edition</span>
+      <h2 class="hero-title">Defend Citizens at the Suraksha Desk.</h2>
+      <p class="hero-lead">
+        Scammers are flooding inboxes with fake KYC freezes, UPI collect traps, and urgent impersonations—mixed with real bank alerts.
+        Protect each citizen's savings before they hit ₹0, use your on-device AI Co-pilot wisely, and outsmart an adaptive adversary.
+      </p>
+
+      <div class="hero-cta-row">
+        <button type="button" id="start-shift-btn" class="btn-start-game">
+          ▶ START SHIFT (CASE 01)
+        </button>
+        <span class="pill pill-privacy">🔒 Zero Cloud Calls · Runs Locally in Browser WASM</span>
+      </div>
+
+      <div class="how-grid">
+        <div class="how-card">
+          <strong>1. Inspect the Phone</strong>
+          <span>Spot urgency, fake links, OTP/PIN asks, or legitimate look-alikes. Press <code>S</code> (SAFE) or <code>F</code> (SCAM).</span>
+        </div>
+        <div class="how-card">
+          <strong>2. Deploy AI Scan (3/level)</strong>
+          <span>Press <code>A</code> to run on-device word-occlusion AI and highlight suspicious words in one batched pass.</span>
+        </div>
+        <div class="how-card">
+          <strong>3. Beat Adaptive Scammers</strong>
+          <span>As your accuracy climbs, scammers mutate text with Hinglish, leetspeak, and spacing to fool the AI!</span>
+        </div>
+      </div>
+
+      <span class="level-tag" style="display:block;margin-bottom:0.55rem;">Or Jump Straight to a Citizen Case:</span>
+      <div class="case-grid">${cases}</div>
+    </section>
+  `;
+}
+
+function renderHudStrip() {
+  const level = LEVELS[state.levelIndex];
+  const pct = Math.max(0, Math.round((state.savings / level.startingSavings) * 100));
+  const mult = streakMultiplier(state.streak);
+  const pips = Array.from({ length: level.roundSize }, (_, i) => {
+    const past = state.roundHistory[i];
+    if (past) {
+      return `<span class="pip ${past.result.verdictCorrect ? 'ok' : 'bad'}" title="Message ${i + 1}: ${past.result.verdictCorrect ? 'Correct' : 'Missed'}"></span>`;
+    }
+    if (i === state.messageIndex && state.screen === 'play') {
+      return `<span class="pip current" title="Current Message ${i + 1}"></span>`;
+    }
+    return `<span class="pip" title="Upcoming Message ${i + 1}"></span>`;
+  }).join('');
+
+  return `
+    <div class="hud-strip" aria-label="Game status HUD">
+      <div class="hud-tile ${state.lastHitShake ? 'shake' : ''}">
+        <span class="hud-k">Citizen Savings</span>
+        <span class="hud-v ${pct <= 35 ? 'savings-low' : ''}">${formatRupees(state.savings)}</span>
+      </div>
+      <div class="hud-tile">
+        <span class="hud-k">Shift Score</span>
+        <span class="hud-v">${state.score.toLocaleString()}</span>
+      </div>
+      <div class="hud-tile">
+        <span class="hud-k">Streak Multiplier</span>
+        <span class="hud-v ${state.streak >= 2 ? 'streak-hot' : ''}">${state.streak} 🔥 (${mult.toFixed(2)}x)</span>
+      </div>
+      <div class="hud-tile">
+        <span class="hud-k">Scammer AI Threat</span>
+        <span class="hud-v">m = ${state.mutationIntensity.toFixed(2)}</span>
+      </div>
+    </div>
+    <div class="pip-strip" aria-label="Round progress">${pips}</div>
+  `;
+}
+
 function renderSidebar() {
   const level = LEVELS[state.levelIndex];
   const pct = Math.max(0, Math.round((state.savings / level.startingSavings) * 100));
+  const avatar = PERSONA_AVATARS[state.levelIndex] || '🛡️';
   const levelButtons = LEVELS.map(
     (lv, i) => `
       <button type="button" class="btn-chip ${i === state.levelIndex ? 'active' : ''}" data-level="${i}">
-        L${lv.id}: ${escapeHtml(lv.personaName.split(' ')[0])}
+        L${lv.id}
       </button>
     `,
   ).join('');
 
   return `
-    <aside class="panel" aria-label="Citizen status and controls">
-      <div class="persona-header">
+    <aside class="panel" aria-label="Citizen dossier and desk settings">
+      <div class="persona-card-head">
+        <span class="persona-avatar-lg" aria-hidden="true">${avatar}</span>
         <div>
-          <span class="level-tag">Level ${level.id} of ${LEVELS.length} · ${escapeHtml(level.title)}</span>
+          <span class="level-tag">Case 0${level.id} / 0${LEVELS.length}</span>
           <h2 class="persona-name">${escapeHtml(level.personaName)}</h2>
           <p class="persona-role">${escapeHtml(level.personaRole)}</p>
         </div>
@@ -391,37 +506,22 @@ function renderSidebar() {
       <p class="persona-bio">${escapeHtml(level.personaBio)}</p>
 
       <div class="meter-label">
-        <span>Citizen Savings</span>
-        <span>${formatRupees(state.savings)} / ${formatRupees(level.startingSavings)}</span>
+        <span>Savings Shield</span>
+        <span>${pct}%</span>
       </div>
       <div class="meter-track" role="progressbar" aria-valuemin="0" aria-valuemax="${level.startingSavings}" aria-valuenow="${state.savings}" aria-label="Citizen savings">
         <div class="meter-fill ${pct <= 35 ? 'low' : ''}" style="width: ${pct}%"></div>
       </div>
 
-      <div class="stat-row">
-        <div class="stat-box">
-          <span class="val">${state.score}</span>
-          <span class="lbl">Score</span>
-        </div>
-        <div class="stat-box">
-          <span class="val">${state.streak} 🔥</span>
-          <span class="lbl">Streak</span>
-        </div>
-        <div class="stat-box">
-          <span class="val">${Math.min(state.messageIndex + 1, level.roundSize)}/${level.roundSize}</span>
-          <span class="lbl">Messages</span>
-        </div>
-      </div>
-
       <div class="mutation-box" aria-label="Scammer AI adaptive mutation intensity">
         <div class="meter-label" style="margin-bottom:0.25rem;">
-          <span>Scammer AI Mutation</span>
+          <span>Adversary Mutation</span>
           <span>m = ${state.mutationIntensity.toFixed(2)}</span>
         </div>
         <div class="meter-track" aria-hidden="true">
           <div class="meter-fill ${state.mutationIntensity >= 0.5 ? 'low' : ''}" style="width:${Math.round(state.mutationIntensity * 100)}%"></div>
         </div>
-        <span style="display:block;font-size:0.74rem;color:var(--muted);margin-top:0.35rem;">
+        <span style="display:block;font-size:0.73rem;color:var(--muted);margin-top:0.35rem;">
           ${
             state.mutationIntensity >= 0.6
               ? 'High evasion: leetspeak & spacing active—Co-pilot is less reliable!'
@@ -438,7 +538,7 @@ function renderSidebar() {
           <input type="checkbox" id="timer-toggle" ${state.timerEnabled ? 'checked' : ''} />
         </label>
         <div>
-          <span style="display:block;color:var(--muted);margin-bottom:0.35rem;">AI Engine:</span>
+          <span style="display:block;color:var(--muted);margin-bottom:0.3rem;">AI Engine:</span>
           <div class="engine-toggle" role="group" aria-label="AI inference engine">
             <button
               type="button"
@@ -461,7 +561,7 @@ function renderSidebar() {
           </div>
         </div>
         <div>
-          <span style="display:block;color:var(--muted);margin-bottom:0.35rem;">Switch Level (1–${LEVELS.length}):</span>
+          <span style="display:block;color:var(--muted);margin-bottom:0.3rem;">Jump Case (1–${LEVELS.length}):</span>
           <div class="level-tabs">${levelButtons}</div>
         </div>
       </div>
@@ -506,7 +606,7 @@ function renderPlayArea() {
     locked || state.scanning || state.scansLeft <= 0 || state.modelStatus === 'error';
   const scanLabel = state.scanning
     ? 'Scanning...'
-    : `🔍 Scan with AI Co-pilot (${state.scansLeft} left)`;
+    : `🔍 AI Co-pilot Scan (${state.scansLeft} left)`;
 
   const latText =
     state.latencyStats.count > 0
@@ -515,12 +615,23 @@ function renderPlayArea() {
         ? 'Local OpenVINO ready'
         : 'Local WASM ready';
 
+  let stampHtml = '';
   let feedbackHtml = '';
   if (state.feedback) {
     const fb = state.feedback;
     const isLast = state.savings <= 0 || state.messageIndex + 1 >= level.roundSize;
     const truthFlags = msg.flags.length ? msg.flags.join(', ') : 'None (Legitimate)';
     const icon = fb.verdictCorrect ? '✅' : '❌';
+    const stampText =
+      fb.outcome === 'correct'
+        ? msg.is_scam
+          ? '🛡️ SCAM BLOCKED'
+          : '✅ VERIFIED SAFE'
+        : fb.outcome === 'missed_scam'
+          ? `💸 SCAMMED ${formatRupees(fb.savingsDelta)}`
+          : '⚠️ FALSE ALARM';
+    stampHtml = `<div class="verdict-stamp ${fb.verdictCorrect ? 'ok' : 'bad'}" aria-hidden="true">${stampText}</div>`;
+
     feedbackHtml = `
       <div class="feedback-card ${fb.outcome}" role="status" aria-live="polite">
         <div class="feedback-head">
@@ -534,14 +645,14 @@ function renderPlayArea() {
         </p>
         <p style="color:var(--muted);">${escapeHtml(msg.reason)}</p>
         <button type="button" id="next-msg-btn" class="btn-primary">
-          ${isLast ? 'Finish Level →' : 'Next Message →'} <span class="key-hint">Enter</span>
+          ${isLast ? 'Finish Case →' : 'Next Message →'} <span class="key-hint">Enter</span>
         </button>
       </div>
     `;
   }
 
   return `
-    <section class="panel" aria-label="Citizen inbox">
+    <section class="panel" aria-label="Citizen smartphone inbox">
       ${
         state.modelStatus === 'error'
           ? `<div class="alert-banner" role="alert">
@@ -553,28 +664,38 @@ function renderPlayArea() {
           : ''
       }
       <div class="inbox-top">
-        <strong>Incoming Message ${state.messageIndex + 1} of ${level.roundSize}</strong>
+        <strong>📥 Incoming Alert ${state.messageIndex + 1} of ${level.roundSize}</strong>
         ${timerHtml}
       </div>
 
-      <article class="phone-card">
-        <div class="msg-meta">
+      <article class="phone-frame ${state.scanning ? 'scanning' : ''}">
+        <div class="phone-statusbar" aria-hidden="true">
+          <span>9:41</span>
+          <span class="phone-notch"></span>
+          <span>5G · 94% 🔋</span>
+        </div>
+        <div class="phone-appbar ${ch.css}">
           <span class="channel-badge">${ch.icon} ${ch.label}</span>
-          <span class="sender-id">From: ${escapeHtml(msg.sender)}</span>
+          <span class="sender-id">${escapeHtml(msg.sender)}</span>
         </div>
-        <p class="msg-body">${renderHighlightedBody(state.currentDisplayText, state.scanOutput)}</p>
+        <div class="phone-screen">
+          ${stampHtml}
+          <div class="msg-bubble ${ch.css}">
+            <p class="msg-body">${renderHighlightedBody(state.currentDisplayText, state.scanOutput)}</p>
+          </div>
 
-        <div class="copilot-bar">
-          <button type="button" id="scan-btn" class="btn-scan" ${scanDisabled ? 'disabled' : ''}>
-            ${scanLabel} <span class="key-hint">A</span>
-          </button>
-          <span class="latency-text">${latText}</span>
+          <div class="copilot-bar">
+            <button type="button" id="scan-btn" class="btn-scan" ${scanDisabled ? 'disabled' : ''}>
+              ${scanLabel} <span class="key-hint">A</span>
+            </button>
+            <span class="latency-text">${latText}</span>
+          </div>
+          ${renderScanPanel()}
         </div>
-        ${renderScanPanel()}
       </article>
 
       <div class="flags-section">
-        <p class="flags-title">Tag up to 2 red flags before answering (optional, keys 1–6):</p>
+        <p class="flags-title">Optional bonus — tag up to 2 red flags (keys 1–6):</p>
         <div class="flags-grid">${flagButtons}</div>
       </div>
 
@@ -603,14 +724,14 @@ function renderLevelEnd() {
   const hasNext = state.levelIndex + 1 < LEVELS.length;
 
   return `
-    <section class="panel summary-card" aria-label="Level summary">
-      <span class="level-tag">Level ${level.id} Complete</span>
+    <section class="panel summary-card" aria-label="Case summary">
+      <span class="level-tag">Case 0${level.id} Complete</span>
       <h2>${survived ? `🛡️ ${escapeHtml(level.personaName)} Protected!` : `💸 ${escapeHtml(level.personaName)}'s Savings Hit ₹0`}</h2>
       <p style="color:var(--muted);">
         ${
           survived
             ? `You defended ${escapeHtml(level.personaName)} with ${formatRupees(state.savings)} remaining.`
-            : 'Too many scams slipped through. Replay this desk or inspect what went wrong.'
+            : 'Too many scams slipped through. Replay this case or review the Learn Card below.'
         }
       </p>
 
@@ -638,11 +759,11 @@ function renderLevelEnd() {
       <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:1rem;">
         ${
           hasNext
-            ? `<button type="button" id="next-level-btn" class="btn-primary">Continue to Level ${level.id + 1} →</button>`
+            ? `<button type="button" id="next-level-btn" class="btn-primary">Next Case: Level ${level.id + 1} →</button>`
             : `<button type="button" id="view-report-btn" class="btn-primary">View Skill Report →</button>`
         }
         <button type="button" id="replay-level-btn" class="btn-chip" style="padding:0.65rem 1rem;font-size:0.9rem;">
-          Replay Level ${level.id}
+          Replay Case 0${level.id}
         </button>
         ${
           hasNext
@@ -655,6 +776,34 @@ function renderLevelEnd() {
 }
 
 function bindEvents() {
+  const brandHome = document.getElementById('brand-home');
+  brandHome?.addEventListener('click', () => {
+    stopTimer();
+    state.screen = 'title';
+    render();
+  });
+  brandHome?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      stopTimer();
+      state.screen = 'title';
+      render();
+    }
+  });
+
+  document.getElementById('mute-btn')?.addEventListener('click', () => {
+    state.soundMuted = !state.soundMuted;
+    setMuted(state.soundMuted);
+    render();
+  });
+
+  document.getElementById('start-shift-btn')?.addEventListener('click', () => startLevel(0));
+  document.querySelectorAll('[data-start-level]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      startLevel(Number(btn.getAttribute('data-start-level')));
+    });
+  });
+
   document.getElementById('toggle-uth-btn')?.addEventListener('click', () => {
     state.showUnderHood = !state.showUnderHood;
     render();
@@ -692,8 +841,7 @@ function bindEvents() {
 
   document.querySelectorAll('[data-level]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const idx = Number(btn.getAttribute('data-level'));
-      startLevel(idx);
+      startLevel(Number(btn.getAttribute('data-level')));
     });
   });
 
@@ -710,7 +858,8 @@ function bindEvents() {
     try {
       await scorer.init();
       state.modelStatus = 'ready';
-      const warm = await scorer.scoreMessage(state.currentDisplayText);
+      const warmText = state.currentDisplayText || MESSAGE_BANK[0].text;
+      const warm = await scorer.scoreMessage(warmText);
       state.latencyStats = warm.stats;
     } catch (err) {
       state.modelStatus = 'error';
@@ -745,6 +894,26 @@ function bindEvents() {
 
 function render() {
   const root = document.getElementById('app');
+  const uthHtml =
+    state.showUnderHood && state.screen !== 'skill_report'
+      ? renderUnderTheHoodPanel({
+          scorer,
+          benchmarks: state.benchmarks,
+          benchmarksError: state.benchmarksError,
+        })
+      : '';
+
+  if (state.screen === 'title') {
+    root.innerHTML = `
+      <a class="skip-link" href="#main-desk">Skip to Suraksha Desk</a>
+      ${renderTopbar()}
+      ${uthHtml}
+      <main id="main-desk">${renderTitleScreen()}</main>
+    `;
+    bindEvents();
+    return;
+  }
+
   let mainBody;
   if (state.screen === 'play') {
     mainBody = renderPlayArea();
@@ -762,18 +931,11 @@ function render() {
     });
   }
 
-  const uthHtml =
-    state.showUnderHood && state.screen !== 'skill_report'
-      ? renderUnderTheHoodPanel({
-          scorer,
-          benchmarks: state.benchmarks,
-          benchmarksError: state.benchmarksError,
-        })
-      : '';
   root.innerHTML = `
     <a class="skip-link" href="#main-desk">Skip to Suraksha Desk</a>
     ${renderTopbar()}
     ${uthHtml}
+    ${state.screen !== 'skill_report' ? renderHudStrip() : ''}
     <main id="main-desk" class="desk-grid">
       ${renderSidebar()}
       <div>${mainBody}</div>
@@ -789,6 +951,12 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     state.showUnderHood = false;
     render();
+    return;
+  }
+
+  if (state.screen === 'title' && e.key === 'Enter') {
+    e.preventDefault();
+    startLevel(0);
     return;
   }
 
@@ -816,7 +984,8 @@ window.addEventListener('keydown', (e) => {
 });
 
 async function boot() {
-  startLevel(0);
+  state.soundMuted = isMuted();
+  render();
 
   loadBenchmarksJson()
     .then((b) => {
@@ -835,7 +1004,7 @@ async function boot() {
   try {
     await scorer.init();
     state.modelStatus = 'ready';
-    const warm = await scorer.scoreMessage(state.currentMessage.text);
+    const warm = await scorer.scoreMessage(MESSAGE_BANK[0].text);
     state.latencyStats = warm.stats;
   } catch (err) {
     state.modelStatus = 'error';
