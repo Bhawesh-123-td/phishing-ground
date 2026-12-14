@@ -163,6 +163,18 @@ if (skill.total !== 2 || skill.fpr !== 1 || Math.abs(skill.avgDecisionSec - 4) >
   throw new Error(`Unexpected skill metrics: ${JSON.stringify(skill)}`);
 }
 
+// Verify reference environment & character image assets exist
+const requiredAssets = [
+  'public/assets/desk-workspace.jpg',
+  'public/assets/character-analyst.jpg',
+];
+for (const rel of requiredAssets) {
+  const full = path.join(root, rel);
+  if (!fs.existsSync(full) || fs.statSync(full).size === 0) {
+    throw new Error(`Missing required game visual asset: ${rel}`);
+  }
+}
+
 // Check frontend source files for zero external http(s) CDN URLs (loopback 127.0.0.1 allowed for optional local OpenVINO)
 const uiFiles = [
   'index.html',
@@ -172,6 +184,7 @@ const uiFiles = [
   'src/ai/features.js',
   'src/ui/under_the_hood.js',
   'src/ui/skill_report.js',
+  'src/ui/cinematic.js',
   'src/game/mutator.js',
   'src/game/levels.js',
 ];

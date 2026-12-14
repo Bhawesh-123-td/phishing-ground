@@ -70,3 +70,14 @@ export function playLevelClear() {
   tone(783.99, 0.12, 'triangle', 0.08, 0.2);
   tone(1046.5, 0.28, 'sine', 0.1, 0.3);
 }
+
+export function playLampClick() {
+  tone(1400, 0.025, 'square', 0.05, 0);
+  tone(180, 0.07, 'sine', 0.08, 0.02);
+}
+
+export function playCinematicChord() {
+  tone(110, 1.1, 'sine', 0.05, 0);
+  tone(164.81, 1.0, 'triangle', 0.035, 0.06);
+  tone(220, 0.9, 'sine', 0.03, 0.12);
+}
