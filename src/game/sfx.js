@@ -73,7 +73,8 @@ export function startAmbient() {
     osc1.start();
     osc2.start();
     ambientNodes = { osc1, osc2, filter, masterGain };
-  } catch {
+  } catch (err) {
+    console.warn('Ambient audio failed to start:', err);
     ambientNodes = null;
   }
 }
@@ -87,8 +88,8 @@ export function stopAmbient(clearDesired = true) {
     ambientNodes.osc1.stop();
     ambientNodes.osc2.stop();
     ambientNodes.masterGain.disconnect();
-  } catch {
-    // Ignore stop errors if context already closed
+  } catch (err) {
+    console.warn('Ambient audio stop warning:', err);
   }
   ambientNodes = null;
 }

@@ -9,12 +9,13 @@ export const SAVE_STORAGE_KEY = 'pg_campaign_save_v1';
 
 export function createDefaultSave() {
   return {
-    version: 1,
+    version: 2,
     unlockedLevel: 1,
     totalEvidenceFound: 0,
     totalAiScans: 0,
     achievements: [],
     levels: {},
+    generatedMissions: {},
     settings: {
       sfxEnabled: true,
       ambientEnabled: true,
@@ -37,17 +38,22 @@ export function loadSave(storage = null) {
     return {
       ...base,
       ...parsed,
-      unlockedLevel: Math.max(1, Math.min(5, Number(parsed.unlockedLevel) || 1)),
+      unlockedLevel: Math.max(1, Number(parsed.unlockedLevel) || 1),
       totalEvidenceFound: Number(parsed.totalEvidenceFound) || 0,
       totalAiScans: Number(parsed.totalAiScans) || 0,
       achievements: Array.isArray(parsed.achievements) ? parsed.achievements : [],
       levels: parsed.levels && typeof parsed.levels === 'object' ? parsed.levels : {},
+      generatedMissions:
+        parsed.generatedMissions && typeof parsed.generatedMissions === 'object'
+          ? parsed.generatedMissions
+          : {},
       settings: {
         ...base.settings,
         ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}),
       },
     };
-  } catch {
+  } catch (err) {
+    console.warn('Could not load saved campaign progress; using default save:', err);
     return base;
   }
 }
@@ -58,7 +64,8 @@ export function saveProgress(save, storage = null) {
   try {
     store.setItem(SAVE_STORAGE_KEY, JSON.stringify(save));
     return true;
-  } catch {
+  } catch (err) {
+    console.warn('Could not persist campaign progress:', err);
     return false;
   }
 }
@@ -69,16 +76,16 @@ export function isLevelUnlocked(save, levelId) {
 
 export function getTotalStars(save) {
   let total = 0;
-  for (const id of [1, 2, 3, 4, 5]) {
-    total += Number(save?.levels?.[id]?.bestStars || 0);
+  for (const id of Object.keys(save?.levels || {})) {
+    total += Number(save.levels[id]?.bestStars || 0);
   }
   return total;
 }
 
 export function getCompletedCount(save) {
   let count = 0;
-  for (const id of [1, 2, 3, 4, 5]) {
-    if ((save?.levels?.[id]?.bestStars || 0) >= 1) count += 1;
+  for (const id of Object.keys(save?.levels || {})) {
+    if ((save.levels[id]?.bestStars || 0) >= 1) count += 1;
   }
   return count;
 }
@@ -109,7 +116,7 @@ export function recordMissionRun(save, levelId, runSummary, storage = null) {
   save.totalAiScans = (save.totalAiScans || 0) + (runSummary.aiScansUsed || 0);
 
   let newlyUnlockedLevelId = null;
-  if (runSummary.stars >= 1 && levelId >= prevUnlocked && levelId < 5) {
+  if (runSummary.stars >= 1 && levelId >= prevUnlocked) {
     save.unlockedLevel = levelId + 1;
     newlyUnlockedLevelId = levelId + 1;
   }

@@ -112,13 +112,13 @@ export class OnDeviceScorer {
       } else {
         throw new Error('Unexpected /health payload');
       }
-    } catch {
+    } catch (err) {
       this.localServer = {
         checked: true,
         available: false,
         isLocalOrigin: true,
         info: null,
-        reason: 'Local OpenVINO server not detected on 127.0.0.1:8765. Start with: .\\.venv\\Scripts\\python.exe server/app.py',
+        reason: `Local OpenVINO server not detected on 127.0.0.1:8765 (${err instanceof Error ? err.message : 'offline'}). Start with: .\\.venv\\Scripts\\python.exe server/app.py`,
       };
       if (this.engine === 'openvino') {
         this.engine = 'wasm';

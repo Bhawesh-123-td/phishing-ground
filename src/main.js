@@ -1,7 +1,8 @@
 import './style.css';
 import MESSAGE_BANK from './data/game_messages.json';
 import { FAMILY_LABELS, LEVELS, RED_FLAGS } from './game/levels.js';
-import { getBossStageForSlot, getMissionProfile } from './game/campaign.js';
+import { getBossStageForSlot } from './game/campaign.js';
+import { getOrCreateMission } from './game/campaign_manager.js';
 import { computeAnalystRank, computeMissionStars } from './game/stars.js';
 import {
   getTotalStars,
@@ -47,6 +48,7 @@ import { renderLearnCard, renderSkillReportScreen } from './ui/skill_report.js';
 import { renderHappyCitizenSvg } from './ui/desk_art.js';
 import { renderCampaignMapHtml } from './ui/campaign_map.js';
 import { renderMissionBriefingHtml } from './ui/mission_briefing.js';
+import { AnalystRigController, renderAnalystRigSvg } from './ui/analyst_rig.js';
 import {
   hasSeenIntro,
   mountCinematicStage,
@@ -93,7 +95,10 @@ const state = {
   confirmResetCampaign: false,
   paused: false,
 
+  currentLevelId: 1,
   levelIndex: 0,
+  deskOpeningActive: false,
+  deskOpeningLine: 'Cris stepping up to Cipher Desk...',
   score: 0,
   streak: 0,
   bestStreak: 0,
@@ -143,6 +148,34 @@ const state = {
 };
 
 let timerHandle = null;
+let openingRigCtrl = null;
+let liveRigCtrl = null;
+const BANK_BY_ID = new Map(MESSAGE_BANK.map((m) => [m.id, m]));
+
+function getCurrentMission() {
+  return getOrCreateMission(state.save, state.currentLevelId || 1, MESSAGE_BANK);
+}
+
+function destroyDeskRigs() {
+  if (openingRigCtrl) {
+    openingRigCtrl.destroy();
+    openingRigCtrl = null;
+  }
+  if (liveRigCtrl) {
+    liveRigCtrl.destroy();
+    liveRigCtrl = null;
+  }
+}
+
+function computeLiveRigState() {
+  if (state.deskOpeningActive) return 'idle';
+  if (state.scanning) return 'scanning';
+  if (state.feedback) return state.feedback.verdictCorrect ? 'celebrating' : 'concerned';
+  if (state.inspectedSender || state.inspectedLinks) return 'mouse';
+  if (state.inspectorOpen) return 'reading';
+  if (state.casePhase === 'arriving') return 'alert';
+  return 'typing';
+}
 
 function escapeHtml(str) {
   return String(str)
@@ -161,19 +194,19 @@ function stopTimer() {
 }
 
 function getEffectiveSecondsPerMessage(level) {
-  const profile = getMissionProfile(level.id);
-  return profile.speedSecondsOverride || level.secondsPerMessage;
+  return level.speedSecondsOverride || level.secondsPerMessage;
 }
 
 function startTimer() {
   stopTimer();
-  const level = LEVELS[state.levelIndex];
+  const level = getCurrentMission();
   const secLimit = getEffectiveSecondsPerMessage(level);
   state.secondsLeft = secLimit;
   state.timerExpired = false;
   if (
     !state.timerEnabled ||
     state.feedback ||
+    state.deskOpeningActive ||
     state.screen !== 'play' ||
     state.casePhase !== 'inspecting'
   ) {
@@ -183,6 +216,7 @@ function startTimer() {
   timerHandle = window.setInterval(() => {
     if (
       state.feedback ||
+      state.deskOpeningActive ||
       state.screen !== 'play' ||
       state.casePhase !== 'inspecting' ||
       !state.timerEnabled ||
@@ -206,7 +240,7 @@ function startTimer() {
 function updateTimerDom() {
   const fill = document.getElementById('timer-fill');
   const label = document.getElementById('timer-label');
-  const level = LEVELS[state.levelIndex];
+  const level = getCurrentMission();
   const secLimit = getEffectiveSecondsPerMessage(level);
   if (fill) {
     const pct = Math.max(0, Math.round((state.secondsLeft / secLimit) * 100));
@@ -259,30 +293,43 @@ function analyzeMessageIndicators(msg, displayText) {
 }
 
 function loadNextMessage(playSound = true) {
-  const level = LEVELS[state.levelIndex];
-  const profile = getMissionProfile(level.id);
-  const picked = pickNextMessage({
-    bank: MESSAGE_BANK,
-    usedIds: state.usedIds,
-    level,
-    slotIndex: state.messageIndex,
-    safeSlots: state.safeSlots,
-    familyStats: state.familyStats,
-  });
+  const level = getCurrentMission();
+  let chosenMsg = null;
+  let sampledDist = null;
 
-  // In Level 5 Boss Multi-Channel Campaign, prefer stage-matched channel when an unused card exists
-  let chosenMsg = picked.message;
-  if (profile.isBoss) {
-    const stage = getBossStageForSlot(state.messageIndex);
-    const channelMatch = MESSAGE_BANK.find(
-      (m) =>
-        m.family === picked.sampledFamily &&
-        m.channel === stage.preferredChannel &&
-        !state.usedIds.has(m.id),
-    );
-    if (channelMatch) {
-      state.usedIds.add(channelMatch.id);
-      chosenMsg = channelMatch;
+  // Use persistent generated mission roster when present so refreshes/replays stay consistent
+  if (Array.isArray(level.messageIds) && level.messageIds[state.messageIndex]) {
+    const fixedMsg = BANK_BY_ID.get(level.messageIds[state.messageIndex]);
+    if (fixedMsg) {
+      chosenMsg = fixedMsg;
+      state.usedIds.add(fixedMsg.id);
+    }
+  }
+
+  if (!chosenMsg) {
+    const picked = pickNextMessage({
+      bank: MESSAGE_BANK,
+      usedIds: state.usedIds,
+      level,
+      slotIndex: state.messageIndex,
+      safeSlots: state.safeSlots,
+      familyStats: state.familyStats,
+    });
+    chosenMsg = picked.message;
+    sampledDist = picked.distribution;
+
+    if (level.isBoss) {
+      const stage = getBossStageForSlot(state.messageIndex);
+      const channelMatch = MESSAGE_BANK.find(
+        (m) =>
+          m.family === picked.sampledFamily &&
+          m.channel === stage.preferredChannel &&
+          !state.usedIds.has(m.id),
+      );
+      if (channelMatch) {
+        state.usedIds.add(channelMatch.id);
+        chosenMsg = channelMatch;
+      }
     }
   }
 
@@ -298,7 +345,7 @@ function loadNextMessage(playSound = true) {
   state.inspectorOpen = false;
   state.inspectedSender = false;
   state.inspectedLinks = false;
-  state.samplerInfo = picked.distribution;
+  state.samplerInfo = sampledDist;
   state.selectedFlags = [];
   state.scanOutput = null;
   state.scanning = false;
@@ -311,7 +358,7 @@ function loadNextMessage(playSound = true) {
   state.analystLine = `Alert ${state.messageIndex + 1}/${level.roundSize} arrived for ${level.personaName}. Click the Laptop on the desk to open options, or click the Lamp for Settings.`;
 
   stopTimer();
-  if (playSound) {
+  if (playSound && !state.deskOpeningActive) {
     if (isEmail) playPing();
     else playPhoneBuzz();
   }
@@ -348,32 +395,39 @@ let introStarting = false;
 function openCampaignMap(focusLevelId = null) {
   stopCinematicLoop();
   stopTimer();
+  destroyDeskRigs();
+  state.deskOpeningActive = false;
   state.paused = false;
   state.showSettings = false;
   state.showDossier = false;
   state.showNotebook = false;
   state.confirmResetCampaign = false;
   state.mapNotice = '';
-  state.selectedWorldId = 1;
-  state.selectedLevelId =
-    focusLevelId ||
-    Math.min(5, Math.max(1, state.save.unlockedLevel || 1));
+  const targetLevel =
+    focusLevelId || Math.max(1, state.save.unlockedLevel || 1);
+  state.selectedWorldId = Math.ceil(targetLevel / 5);
+  state.selectedLevelId = targetLevel;
   state.screen = 'map';
   render();
 }
 
 function openMissionBriefing(levelId) {
+  const numStr = levelId < 10 ? `0${levelId}` : `${levelId}`;
+  const prevStr = levelId - 1 < 10 ? `0${levelId - 1}` : `${levelId - 1}`;
   if (!isLevelUnlocked(state.save, levelId)) {
     state.selectedLevelId = levelId;
-    state.mapNotice = `Case 0${levelId} is locked. Clear Case 0${levelId - 1} with at least 1★ to unlock it.`;
+    state.mapNotice = `Case ${numStr} is locked. Clear Case ${prevStr} with at least 1★ to unlock it.`;
     playWrong();
     render();
     return;
   }
   stopCinematicLoop();
   stopTimer();
+  destroyDeskRigs();
+  state.deskOpeningActive = false;
   state.mapNotice = '';
   state.selectedLevelId = levelId;
+  state.currentLevelId = levelId;
   state.levelIndex = levelId - 1;
   state.showSettings = false;
   state.showDossier = false;
@@ -432,18 +486,35 @@ function beginFromBlackScreen() {
   }
 }
 
-function startLevel(idx) {
+function finishDeskOpeningSequence() {
+  if (!state.deskOpeningActive) return;
+  if (openingRigCtrl) {
+    openingRigCtrl.destroy();
+    openingRigCtrl = null;
+  }
+  state.deskOpeningActive = false;
+  const isEmail = state.currentMessage?.channel === 'email';
+  if (isEmail) playPing();
+  else playPhoneBuzz();
+  render();
+}
+
+function startLevel(levelNumberOrZeroIdx) {
+  const levelId = Math.max(1, Number(levelNumberOrZeroIdx) || 1);
   stopCinematicLoop();
   stopTimer();
+  destroyDeskRigs();
   state.showSettings = false;
   state.showDossier = false;
   state.showNotebook = false;
   state.showProfileModal = false;
   state.paused = false;
   state.deskJustEntered = true;
-  state.levelIndex = idx;
-  const level = LEVELS[idx];
+  state.currentLevelId = levelId;
+  state.levelIndex = levelId - 1;
+  const level = getCurrentMission();
   state.selectedLevelId = level.id;
+  state.selectedWorldId = level.worldId || Math.ceil(level.id / 5);
   state.screen = 'play';
   state.savings = level.startingSavings;
   state.scansLeft = level.scanBudget;
@@ -457,7 +528,9 @@ function startLevel(idx) {
   state.mutationIntensity = Math.round(state.mutationIntensity * 100) / 100;
   state.peakMutation = Math.max(state.peakMutation, state.mutationIntensity);
   state.safeSlots = generateSafeSlots(level.roundSize, level.safeCount);
-  loadNextMessage(true);
+  state.deskOpeningActive = !state.reducedMotion;
+  state.deskOpeningLine = 'Night desk empty. Standing by...';
+  loadNextMessage(!state.deskOpeningActive);
   render();
 }
 
@@ -471,7 +544,7 @@ function resetShiftAndStart() {
   state.peakMutation = LEVELS[0].baseMutation;
   state.familyStats = createFamilyStats();
   state.usedIds = new Set();
-  startLevel(0);
+  startLevel(1);
 }
 
 function toggleFlag(flag) {
@@ -496,7 +569,7 @@ function submitVerdict(choice) {
   stopTimer();
   playStamp();
 
-  const level = LEVELS[state.levelIndex];
+  const level = getCurrentMission();
   const result = evaluateAnswer({
     message: state.currentMessage,
     choice,
@@ -581,8 +654,7 @@ function discoverEvidence(source) {
 }
 
 function finalizeMissionRound() {
-  const level = LEVELS[state.levelIndex];
-  const profile = getMissionProfile(level.id);
+  const level = getCurrentMission();
   const totalCount = state.roundHistory.length;
   const correctCount = state.roundHistory.filter((r) => r.result.verdictCorrect).length;
   const missedScams = state.roundHistory.filter((r) => r.result.outcome === 'missed_scam').length;
@@ -632,7 +704,7 @@ function finalizeMissionRound() {
     starEval,
     newlyUnlockedLevelId,
     newAchievements,
-    profile,
+    profile: level,
     rankInfo,
   };
 
@@ -649,7 +721,7 @@ function finalizeMissionRound() {
 
 function advanceMessage() {
   if (!state.feedback) return;
-  const level = LEVELS[state.levelIndex];
+  const level = getCurrentMission();
   if (state.savings <= 0 || state.messageIndex + 1 >= level.roundSize) {
     stopTimer();
     finalizeMissionRound();
@@ -749,10 +821,11 @@ function renderBlackScreen() {
 }
 
 function renderSlimTopbar() {
-  const level = LEVELS[state.levelIndex];
+  const level = getCurrentMission();
   const pct = Math.max(0, Math.round((state.savings / level.startingSavings) * 100));
   const mult = streakMultiplier(state.streak);
-  const avatar = PERSONA_AVATARS[state.levelIndex] || '🛡️';
+  const avatar = level.personaAvatar || PERSONA_AVATARS[(level.id - 1) % PERSONA_AVATARS.length] || '🛡️';
+  const numLabel = level.id < 10 ? `0${level.id}` : `${level.id}`;
   const pips = Array.from({ length: level.roundSize }, (_, i) => {
     const past = state.roundHistory[i];
     if (past) {
@@ -769,7 +842,7 @@ function renderSlimTopbar() {
       <div class="hud-group">
         <span class="hud-badge">
           <span aria-hidden="true">${avatar}</span>
-          <span>Case 0${level.id}: ${escapeHtml(level.personaName)}</span>
+          <span>Case ${numLabel}: ${escapeHtml(level.personaName)}</span>
         </span>
         <span class="hud-badge ${state.lastHitShake ? 'shake' : ''}">
           <span>${formatRupees(state.savings)}</span>
@@ -797,51 +870,15 @@ function renderSlimTopbar() {
 }
 
 function renderDeskHotspots() {
-  const level = LEVELS[state.levelIndex];
+  const level = getCurrentMission();
   const msg = state.currentMessage;
   if (!msg) return '';
 
   const isArriving = state.casePhase === 'arriving';
   const scanDisabled =
     state.scanning || state.scansLeft <= 0 || Boolean(state.feedback) || state.modelStatus === 'error';
-  const laptopLabel = isArriving
-    ? '💻 New Alert · Click Laptop'
-    : state.inspectorOpen
-      ? '💻 Laptop Open · Click to Hide'
-      : '💻 Click Laptop · Open Options';
 
   return `
-    <button
-      type="button"
-      id="hit-lamp-btn"
-      class="desk-hit hit-lamp"
-      aria-label="Desk Lamp — Open Settings and Under the Hood"
-      title="Click the Desk Lamp to open Settings & Under the Hood"
-    >
-      <span class="hit-label">💡 Lamp · Settings</span>
-    </button>
-
-    <button
-      type="button"
-      id="hit-laptop-btn"
-      class="desk-hit hit-laptop ${isArriving ? 'hit-alert' : state.inspectorOpen ? 'hit-active' : ''}"
-      aria-label="Laptop — Open or toggle message options"
-      title="Click the Laptop to open or hide the message and options"
-    >
-      <span class="hit-label">${laptopLabel}</span>
-    </button>
-
-    <button
-      type="button"
-      id="hit-mouse-btn"
-      class="desk-hit hit-mouse ${state.scanning ? 'hit-active' : ''}"
-      ${scanDisabled ? 'disabled' : ''}
-      aria-label="Glowing Blue Mouse — Run On-Device AI Co-pilot Scan"
-      title="Click the Blue Mouse (or press A) to run On-Device AI Scan"
-    >
-      <span class="hit-label">🖱️ Mouse · AI Scan (${state.scansLeft})</span>
-    </button>
-
     <button
       type="button"
       id="hit-notebook-btn"
@@ -880,10 +917,86 @@ function renderDeskHotspots() {
   `;
 }
 
+function renderDeskBgHtml() {
+  const deskUrl = resolveAssetUrl('assets/desk-workspace.jpg');
+  return `<div class="desk-coord-plane"><img src="${deskUrl}" alt="" class="desk-photo-img" /></div>`;
+}
+
+function renderCoordPlaneHitsHtml() {
+  if (state.screen !== 'play' || !state.currentMessage) return '';
+  const isArriving = state.casePhase === 'arriving';
+  const scanDisabled =
+    state.scanning || state.scansLeft <= 0 || Boolean(state.feedback) || state.modelStatus === 'error';
+  const laptopLabel = isArriving
+    ? '💻 New Alert · Click Laptop'
+    : state.inspectorOpen
+      ? '💻 Laptop Open · Click to Hide'
+      : '💻 Click Laptop · Open Options';
+
+  return `
+    <div class="desk-coord-plane desk-hits-plane">
+      <button
+        type="button"
+        id="hit-lamp-btn"
+        class="desk-hit hit-lamp"
+        aria-label="Desk Lamp — Open Settings and Under the Hood"
+        title="Click the Desk Lamp to open Settings & Under the Hood"
+      >
+        <span class="hit-label">💡 Lamp · Settings</span>
+      </button>
+
+      <button
+        type="button"
+        id="hit-laptop-btn"
+        class="desk-hit hit-laptop ${isArriving ? 'hit-alert' : state.inspectorOpen ? 'hit-active' : ''}"
+        aria-label="Laptop — Open or toggle message options"
+        title="Click the Laptop to open or hide the message and options"
+      >
+        <span class="hit-label">${laptopLabel}</span>
+      </button>
+
+      <button
+        type="button"
+        id="hit-mouse-btn"
+        class="desk-hit hit-mouse ${state.scanning ? 'hit-active' : ''}"
+        ${scanDisabled ? 'disabled' : ''}
+        aria-label="Glowing Blue Mouse — Run On-Device AI Co-pilot Scan"
+        title="Click the Blue Mouse (or press A) to run On-Device AI Scan"
+      >
+        <span class="hit-label">🖱️ Mouse · AI Scan (${state.scansLeft})</span>
+      </button>
+    </div>
+  `;
+}
+
+function renderDeskOpeningOverlay() {
+  if (!state.deskOpeningActive) return '';
+  const level = getCurrentMission();
+  return `
+    <section class="desk-opening-overlay" id="desk-opening-overlay" aria-label="Cris workstation arrival sequence">
+      <div class="desk-opening-card">
+        <div class="uth-row-between">
+          <div>
+            <span class="level-tag">CASE ${level.id < 10 ? `0${level.id}` : level.id} · STATION BOOT</span>
+            <h3 style="margin:0.12rem 0 0;font-size:1rem;">${escapeHtml(level.title)} — ${escapeHtml(level.personaName)}</h3>
+          </div>
+          <button type="button" id="skip-desk-entry-btn" class="btn-chip">Skip Entry ⏭</button>
+        </div>
+        <div class="desk-opening-viewport">
+          ${renderAnalystRigSvg('desk-open-rig')}
+        </div>
+        <div class="desk-opening-footer">
+          <span id="desk-opening-status" style="font-size:0.82rem;color:#bae6fd;">${escapeHtml(state.deskOpeningLine)}</span>
+          <span class="pill">Seated Analyst Rig · Live</span>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
 function renderInspectorWindow() {
-  if (!state.inspectorOpen || state.casePhase === 'arriving' || !state.currentMessage) return '';
-  const level = LEVELS[state.levelIndex];
-  const profile = getMissionProfile(level.id);
+  if (state.deskOpeningActive || !state.inspectorOpen || state.casePhase === 'arriving' || !state.currentMessage) return '';
+  const level = getCurrentMission();
   const secLimit = getEffectiveSecondsPerMessage(level);
   const msg = state.currentMessage;
   const ch = CHANNEL_META[msg.channel] || CHANNEL_META.sms;
@@ -892,16 +1005,18 @@ function renderInspectorWindow() {
     state.scanning || state.scansLeft <= 0 || locked || state.modelStatus === 'error';
   const indicators = analyzeMessageIndicators(msg, state.currentDisplayText);
 
-  const missionRibbon = profile.isBoss
+  const missionRibbon = level.isBoss
     ? (() => {
         const st = getBossStageForSlot(state.messageIndex);
         return `<div class="boss-stage-banner"><strong>🔥 ${escapeHtml(st.label)}</strong><span>${escapeHtml(st.brief)}</span></div>`;
       })()
-    : profile.type === 'speed'
+    : level.type === 'speed'
       ? `<div class="boss-stage-banner" style="background:rgba(30,27,75,0.72);border-color:rgba(125,211,252,0.55);color:#bae6fd;"><strong>⚡ SPEED DISPATCH (${secLimit}s/alert)</strong><span>Triage fast before courier scams trap ${escapeHtml(level.personaName.split(' ')[0])}.</span></div>`
-      : profile.type === 'evidence'
-        ? `<div class="boss-stage-banner" style="background:rgba(12,32,46,0.72);border-color:rgba(56,189,248,0.55);color:#bae6fd;"><strong>🔎 EVIDENCE COLLECTION</strong><span>Notebook Clues: ${state.roundEvidenceLog.length} / ${profile.evidenceTarget} target (+15 pts/clue)</span></div>`
-        : '';
+      : level.type === 'evidence'
+        ? `<div class="boss-stage-banner" style="background:rgba(12,32,46,0.72);border-color:rgba(56,189,248,0.55);color:#bae6fd;"><strong>🔎 EVIDENCE COLLECTION</strong><span>Notebook Clues: ${state.roundEvidenceLog.length} / ${level.evidenceTarget || 4} target (+15 pts/clue)</span></div>`
+        : level.type === 'multi_channel'
+          ? `<div class="boss-stage-banner" style="background:rgba(28,16,52,0.72);border-color:rgba(167,139,250,0.55);color:#ddd6fe;"><strong>📡 MULTI-CHANNEL PROBE</strong><span>Cross-check SMS, Chat &amp; Email headers before deciding.</span></div>`
+          : '';
 
   const timerTrack = state.timerEnabled
     ? `<div class="terminal-timer-track" aria-hidden="true">
@@ -1152,7 +1267,6 @@ function renderNotebookModal() {
 }
 
 function renderCharacterReactionDock() {
-  const charUrl = resolveAssetUrl('assets/character-analyst.jpg');
   let moodClass = 'mood-focused';
   let moodText = 'ON DUTY';
   if (state.scanning) {
@@ -1161,12 +1275,14 @@ function renderCharacterReactionDock() {
   } else if (state.feedback) {
     moodClass = state.feedback.verdictCorrect ? 'mood-happy' : 'mood-alert';
     moodText = state.feedback.verdictCorrect ? 'HAPPY!' : 'ALERT!';
+  } else if (state.inspectorOpen) {
+    moodText = 'READING';
   }
 
   return `
-    <aside class="char-reaction-dock ${moodClass}" aria-label="Cris reaction">
-      <div class="char-portrait-wrap">
-        <img src="${charUrl}" alt="Cris at the Cipher Desk" class="char-portrait-img" />
+    <aside class="char-reaction-dock ${moodClass}" aria-label="Cris live workstation rig">
+      <div class="char-rig-wrap">
+        ${renderAnalystRigSvg('live-rig')}
         <span class="char-status-chip">${moodText}</span>
       </div>
       <div style="min-width:0;flex:1;">
@@ -1179,8 +1295,8 @@ function renderCharacterReactionDock() {
 
 function renderDossierModal() {
   if (!state.showDossier) return '';
-  const level = LEVELS[state.levelIndex];
-  const avatar = PERSONA_AVATARS[state.levelIndex] || '🛡️';
+  const level = getCurrentMission();
+  const avatar = level.personaAvatar || PERSONA_AVATARS[(level.id - 1) % PERSONA_AVATARS.length] || '🛡️';
   const pct = Math.max(0, Math.round((state.savings / level.startingSavings) * 100));
 
   return `
@@ -1188,7 +1304,7 @@ function renderDossierModal() {
       <div class="dossier-modal">
         <div class="uth-row-between">
           <div>
-            <span class="level-tag">Case File 0${level.id} / 0${LEVELS.length}</span>
+            <span class="level-tag">Case File ${level.id < 10 ? `0${level.id}` : level.id} · World ${level.worldId || 1}</span>
             <h2 style="margin:0.15rem 0 0;font-size:1.15rem;">${avatar} ${escapeHtml(level.personaName)} — ${escapeHtml(level.personaRole)}</h2>
           </div>
           <button type="button" id="close-dossier-btn" class="btn-chip">✕ Close</button>
@@ -1228,16 +1344,16 @@ function renderDossierModal() {
 }
 
 function renderLevelEndOverlay() {
-  const level = LEVELS[state.levelIndex];
-  const profile = getMissionProfile(level.id);
+  const level = getCurrentMission();
   const total = state.roundHistory.length;
   const correct = state.roundHistory.filter((r) => r.result.verdictCorrect).length;
   const missedScams = state.roundHistory.filter((r) => r.result.outcome === 'missed_scam').length;
   const falseAlarms = state.roundHistory.filter((r) => r.result.outcome === 'false_alarm').length;
   const accPct = total > 0 ? Math.round((correct / total) * 100) : 0;
   const survived = state.savings > 0;
-  const hasNext = state.levelIndex + 1 < LEVELS.length;
-  const nextUnlocked = hasNext && isLevelUnlocked(state.save, level.id + 1);
+  const nextUnlocked = isLevelUnlocked(state.save, level.id + 1);
+  const numLabel = level.id < 10 ? `0${level.id}` : `${level.id}`;
+  const nextNumLabel = level.id + 1 < 10 ? `0${level.id + 1}` : `${level.id + 1}`;
 
   const run = state.lastRunResult;
   const starCount = run?.starEval?.stars ?? 0;
@@ -1271,7 +1387,7 @@ function renderLevelEndOverlay() {
     <section class="summary-overlay" aria-label="Case results">
       <div class="uth-row-between">
         <div>
-          <span class="level-tag">Case 0${level.id} Results · ${escapeHtml(qualityLabel)}</span>
+          <span class="level-tag">Case ${numLabel} Results · ${escapeHtml(qualityLabel)}</span>
           <h2 style="margin:0.18rem 0 0;">${survived ? `🎉 ${escapeHtml(level.personaName)} Protected!` : `💸 ${escapeHtml(level.personaName)}'s Savings Hit ₹0`}</h2>
         </div>
         ${
@@ -1292,7 +1408,7 @@ function renderLevelEndOverlay() {
 
       <div class="consequence-box">
         <strong>Citizen Story Consequence:</strong>
-        ${escapeHtml(starCount >= 1 ? profile.consequenceProtected : profile.consequenceCompromised)}
+        ${escapeHtml(starCount >= 1 ? level.consequenceProtected : level.consequenceCompromised)}
       </div>
 
       <div class="summary-grid">
@@ -1320,11 +1436,11 @@ function renderLevelEndOverlay() {
         <button type="button" id="level-end-map-btn" class="btn-primary">🗺️ Campaign Map</button>
         ${
           nextUnlocked
-            ? `<button type="button" id="next-level-btn" class="btn-primary">▶ Next Case: Briefing 0${level.id + 1}</button>`
+            ? `<button type="button" id="next-level-btn" class="btn-primary">▶ Next Case: Briefing ${nextNumLabel}</button>`
             : ''
         }
         <button type="button" id="replay-level-btn" class="btn-chip" style="padding:0.65rem 1rem;font-size:0.86rem;">
-          ↻ Replay Case 0${level.id}
+          ↻ Replay Case ${numLabel}
         </button>
         <button type="button" id="view-report-btn" class="btn-chip" style="padding:0.65rem 1rem;font-size:0.86rem;">
           🏅 Skill Report
@@ -1358,11 +1474,15 @@ function renderSkillReportOverlay() {
 function renderSettingsModal() {
   if (!state.showSettings) return '';
   const audio = getAudioSettings();
-  const levelButtons = LEVELS.map((lv, i) => {
-    const unlocked = isLevelUnlocked(state.save, lv.id);
+  const worldStart = (Math.max(1, state.selectedWorldId) - 1) * 5 + 1;
+  const levelButtons = Array.from({ length: 5 }, (_, offset) => {
+    const lvId = worldStart + offset;
+    const lv = getOrCreateMission(state.save, lvId, MESSAGE_BANK);
+    const unlocked = isLevelUnlocked(state.save, lvId);
+    const numStr = lvId < 10 ? `0${lvId}` : `${lvId}`;
     return `
-      <button type="button" class="btn-chip ${i === state.levelIndex && state.screen === 'play' ? 'active' : ''}" data-level="${i}" ${unlocked ? '' : 'disabled title="Complete previous case to unlock"'}>
-        ${unlocked ? 'Case' : '🔒'} 0${lv.id}: ${escapeHtml(lv.personaName.split(' ')[0])}
+      <button type="button" class="btn-chip ${lvId === state.currentLevelId && state.screen === 'play' ? 'active' : ''}" data-level-id="${lvId}" ${unlocked ? '' : 'disabled title="Complete previous case to unlock"'}>
+        ${unlocked ? 'Case' : '🔒'} ${numStr}: ${escapeHtml(lv.personaName.split(' ')[0])}
       </button>
     `;
   }).join('');
@@ -1456,7 +1576,7 @@ function renderPauseModal() {
           <button type="button" id="resume-btn" class="btn-primary" style="justify-content:center;margin-top:0;">▶ Resume Shift</button>
           <button type="button" id="pause-map-btn" class="btn-chip" style="padding:0.62rem;">🗺️ Return to Campaign Map</button>
           <button type="button" id="pause-settings-btn" class="btn-chip" style="padding:0.62rem;">⚙ Settings &amp; Intel Benchmarks</button>
-          <button type="button" id="pause-restart-btn" class="btn-chip" style="padding:0.62rem;">↻ Restart Case 0${LEVELS[state.levelIndex].id}</button>
+          <button type="button" id="pause-restart-btn" class="btn-chip" style="padding:0.62rem;">↻ Restart Case ${state.currentLevelId < 10 ? `0${state.currentLevelId}` : state.currentLevelId}</button>
           <button type="button" id="pause-intro-btn" class="btn-chip" style="padding:0.62rem;">🎬 Replay Story Intro</button>
         </div>
       </div>
@@ -1474,11 +1594,19 @@ function bindEvents() {
   });
   document.getElementById('black-entry')?.addEventListener('click', beginFromBlackScreen);
 
+  // Desk Opening Skip
+  document.getElementById('skip-desk-entry-btn')?.addEventListener('click', () => {
+    playKeyTap();
+    finishDeskOpeningSequence();
+  });
+
   // Campaign Map & Mission Briefing events
   document.querySelectorAll('[data-world]').forEach((btn) => {
     btn.addEventListener('click', () => {
       playKeyTap();
-      state.selectedWorldId = Number(btn.getAttribute('data-world'));
+      const wid = Number(btn.getAttribute('data-world'));
+      state.selectedWorldId = wid;
+      state.selectedLevelId = (wid - 1) * 5 + 1;
       state.mapNotice = '';
       render();
     });
@@ -1487,8 +1615,10 @@ function bindEvents() {
     btn.addEventListener('click', () => {
       const lvId = Number(btn.getAttribute('data-map-level'));
       state.selectedLevelId = lvId;
+      const numStr = lvId < 10 ? `0${lvId}` : `${lvId}`;
+      const prevStr = lvId - 1 < 10 ? `0${lvId - 1}` : `${lvId - 1}`;
       if (!isLevelUnlocked(state.save, lvId)) {
-        state.mapNotice = `Case 0${lvId} is locked. Clear Case 0${lvId - 1} with at least 1★ to unlock it.`;
+        state.mapNotice = `Case ${numStr} is locked. Clear Case ${prevStr} with at least 1★ to unlock it.`;
         playWrong();
       } else {
         state.mapNotice = '';
@@ -1538,7 +1668,7 @@ function bindEvents() {
   });
   document.getElementById('briefing-start-btn')?.addEventListener('click', () => {
     playKeyTap();
-    startLevel(state.selectedLevelId - 1);
+    startLevel(state.selectedLevelId);
   });
 
   // Topbar controls
@@ -1622,7 +1752,7 @@ function bindEvents() {
     render();
   });
   document.getElementById('pause-map-btn')?.addEventListener('click', () => {
-    openCampaignMap(LEVELS[state.levelIndex].id);
+    openCampaignMap(state.currentLevelId);
   });
   document.getElementById('pause-settings-btn')?.addEventListener('click', () => {
     state.paused = false;
@@ -1630,7 +1760,7 @@ function bindEvents() {
     render();
   });
   document.getElementById('pause-restart-btn')?.addEventListener('click', () => {
-    startLevel(state.levelIndex);
+    startLevel(state.currentLevelId);
   });
   document.getElementById('pause-intro-btn')?.addEventListener('click', launchCinematicIntro);
 
@@ -1732,11 +1862,11 @@ function bindEvents() {
     render();
   });
 
-  document.querySelectorAll('[data-level]').forEach((btn) => {
+  document.querySelectorAll('[data-level-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const idx = Number(btn.getAttribute('data-level'));
-      if (isLevelUnlocked(state.save, idx + 1)) {
-        startLevel(idx);
+      const lvId = Number(btn.getAttribute('data-level-id'));
+      if (isLevelUnlocked(state.save, lvId)) {
+        startLevel(lvId);
       }
     });
   });
@@ -1769,12 +1899,12 @@ function bindEvents() {
   document.getElementById('btn-scam')?.addEventListener('click', () => submitVerdict('scam'));
   document.getElementById('next-msg-btn')?.addEventListener('click', advanceMessage);
   document.getElementById('level-end-map-btn')?.addEventListener('click', () => {
-    openCampaignMap(state.newlyUnlockedLevelId || LEVELS[state.levelIndex].id);
+    openCampaignMap(state.newlyUnlockedLevelId || state.currentLevelId);
   });
   document.getElementById('next-level-btn')?.addEventListener('click', () => {
-    openMissionBriefing(LEVELS[state.levelIndex].id + 1);
+    openMissionBriefing(state.currentLevelId + 1);
   });
-  document.getElementById('replay-level-btn')?.addEventListener('click', () => startLevel(state.levelIndex));
+  document.getElementById('replay-level-btn')?.addEventListener('click', () => startLevel(state.currentLevelId));
   document.getElementById('view-report-btn')?.addEventListener('click', () => {
     state.screen = 'skill_report';
     render();
@@ -1787,12 +1917,14 @@ function render() {
   const root = document.getElementById('app');
 
   if (state.screen === 'black') {
+    destroyDeskRigs();
     root.innerHTML = renderBlackScreen();
     bindEvents();
     return;
   }
 
   if (state.screen === 'intro') {
+    destroyDeskRigs();
     if (!document.getElementById('cine-stage')) {
       launchCinematicIntro();
     }
@@ -1802,9 +1934,11 @@ function render() {
   const settingsHtml = renderSettingsModal();
 
   if (state.screen === 'map') {
+    destroyDeskRigs();
     root.innerHTML = `
       ${renderCampaignMapHtml({
         save: state.save,
+        bank: MESSAGE_BANK,
         selectedWorldId: state.selectedWorldId,
         selectedLevelId: state.selectedLevelId,
         newlyUnlockedLevelId: state.newlyUnlockedLevelId,
@@ -1819,16 +1953,13 @@ function render() {
   }
 
   if (state.screen === 'briefing') {
-    const level = LEVELS[state.selectedLevelId - 1] || LEVELS[0];
-    const profile = getMissionProfile(level.id);
-    const avatar = PERSONA_AVATARS[level.id - 1] || '🛡️';
+    destroyDeskRigs();
+    const mission = getOrCreateMission(state.save, state.selectedLevelId || 1, MESSAGE_BANK);
     root.innerHTML = `
       ${renderMissionBriefingHtml({
-        level,
-        profile,
+        mission,
         save: state.save,
         chosenStance: state.chosenStance,
-        avatar,
       })}
       ${settingsHtml}
     `;
@@ -1836,19 +1967,21 @@ function render() {
     return;
   }
 
-  const deskUrl = resolveAssetUrl('assets/desk-workspace.jpg');
   const dossierHtml = renderDossierModal();
   const notebookHtml = renderNotebookModal();
   const pauseHtml = renderPauseModal();
 
   let stageBody = '';
+  let openingOverlayHtml = '';
   if (state.screen === 'play') {
     stageBody = `
+      ${renderCoordPlaneHitsHtml()}
       ${renderDeskHotspots()}
       ${renderInspectorWindow()}
       ${renderAiHoloReadout()}
       ${renderCharacterReactionDock()}
     `;
+    openingOverlayHtml = renderDeskOpeningOverlay();
   } else if (state.screen === 'level_end') {
     stageBody = renderLevelEndOverlay();
   } else {
@@ -1857,17 +1990,49 @@ function render() {
 
   root.innerHTML = `
     <div class="desk-world ${state.deskJustEntered ? 'desk-enter' : ''}">
-      <div class="desk-world-bg" style="background-image:url('${deskUrl}')" aria-hidden="true"></div>
+      <div class="desk-world-bg" aria-hidden="true">
+        ${renderDeskBgHtml()}
+      </div>
       <div class="desk-light-overlay" aria-hidden="true"></div>
       <a class="skip-link" href="#desk-stage">Skip to Desk</a>
       ${renderSlimTopbar()}
       <main id="desk-stage" class="desk-stage-area">${stageBody}</main>
+      ${openingOverlayHtml}
       ${dossierHtml}
       ${notebookHtml}
       ${pauseHtml}
       ${settingsHtml}
     </div>
   `;
+
+  if (state.screen === 'play') {
+    if (state.deskOpeningActive && document.getElementById('desk-open-rig-svg')) {
+      if (!openingRigCtrl || openingRigCtrl.destroyed) {
+        openingRigCtrl = new AnalystRigController('desk-open-rig', {
+          reducedMotion: state.reducedMotion,
+        });
+        openingRigCtrl.playOpeningSequence(
+          () => finishDeskOpeningSequence(),
+          (line) => {
+            state.deskOpeningLine = line;
+            const statusEl = document.getElementById('desk-opening-status');
+            if (statusEl) statusEl.textContent = line;
+          },
+        );
+      }
+    }
+    if (document.getElementById('live-rig-svg')) {
+      if (!liveRigCtrl || liveRigCtrl.destroyed) {
+        liveRigCtrl = new AnalystRigController('live-rig', {
+          reducedMotion: state.reducedMotion,
+        });
+      }
+      liveRigCtrl.reducedMotion = state.reducedMotion;
+      liveRigCtrl.setState(computeLiveRigState());
+    }
+  } else {
+    destroyDeskRigs();
+  }
 
   bindEvents();
   state.deskJustEntered = false;
@@ -1939,10 +2104,18 @@ window.addEventListener('keydown', (e) => {
   if (state.screen === 'briefing') {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      startLevel(state.selectedLevelId - 1);
+      startLevel(state.selectedLevelId);
     } else if (e.key === 'Escape') {
       e.preventDefault();
       openCampaignMap(state.selectedLevelId);
+    }
+    return;
+  }
+
+  if (state.screen === 'play' && state.deskOpeningActive) {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+      e.preventDefault();
+      finishDeskOpeningSequence();
     }
     return;
   }
@@ -2023,11 +2196,14 @@ async function boot() {
     try {
       const warm = await scorer.scoreMessage(MESSAGE_BANK[0].text);
       state.latencyStats = warm.stats;
-    } catch {
+    } catch (err) {
+      console.warn('OpenVINO warmup failed; keeping engine telemetry:', err);
       state.latencyStats = scorer.getLatencyStats('openvino');
     }
     if (state.screen !== 'black' && state.screen !== 'intro') render();
-    scorer.init().catch(() => {});
+    scorer.init().catch((err) => {
+      console.warn('Background WASM init note:', err);
+    });
     return;
   }
 

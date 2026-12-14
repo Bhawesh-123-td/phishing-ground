@@ -28,7 +28,8 @@ export function resolveAssetUrl(relPath) {
 export function hasSeenIntro() {
   try {
     return window.localStorage.getItem(INTRO_SEEN_KEY) === '1';
-  } catch {
+  } catch (err) {
+    console.warn('Could not read intro seen flag:', err);
     return false;
   }
 }
@@ -36,8 +37,8 @@ export function hasSeenIntro() {
 export function markIntroSeen() {
   try {
     window.localStorage.setItem(INTRO_SEEN_KEY, '1');
-  } catch {
-    // Ignore storage restriction errors in sandboxed/private browsers
+  } catch (err) {
+    console.warn('Could not persist intro seen flag:', err);
   }
 }
 

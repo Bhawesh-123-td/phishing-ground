@@ -3,6 +3,14 @@
  * Zero external URLs; keeps levels.js intact for backward compatibility.
  */
 
+export const WORLD_NODE_POSITIONS = [
+  { x: 14, y: 70 },
+  { x: 32, y: 38 },
+  { x: 51, y: 72 },
+  { x: 69, y: 34 },
+  { x: 87, y: 58 },
+];
+
 export const WORLDS = [
   {
     id: 1,
@@ -21,9 +29,9 @@ export const WORLDS = [
     shortName: 'World 2: Digital Streets',
     subtitle: 'Messaging & Social Engineering',
     levelRange: [6, 10],
-    playable: false,
+    playable: true,
     theme: 'Marketplace, WhatsApp Hijacks & Fake Support',
-    topics: ['SMS Spoofing', 'WhatsApp Impersonation', 'Fake Customer Care', 'Social Scams', 'Recruitment Traps'],
+    topics: ['SMS Spoofing', 'WhatsApp Impersonation', 'Fake Customer Care', 'Social Scams', 'Street Boss'],
     accent: '#a78bfa',
   },
   {
@@ -32,9 +40,9 @@ export const WORLDS = [
     shortName: 'World 3: Bank District',
     subtitle: 'Financial Fraud Defense',
     levelRange: [11, 15],
-    playable: false,
+    playable: true,
     theme: 'High-Value Ledger & Payment Interception',
-    topics: ['Corporate Invoices', 'Fake Refund Escrow', 'Card Limit Traps', 'UPI Mandate Scams', 'Branch Spoofing'],
+    topics: ['Corporate Invoices', 'Fake Refund Escrow', 'Card Limit Traps', 'UPI Mandate Scams', 'Ledger Boss'],
     accent: '#34d399',
   },
   {
@@ -43,9 +51,9 @@ export const WORLDS = [
     shortName: 'World 4: Identity Crisis',
     subtitle: 'Impersonation & Account Takeover',
     levelRange: [16, 20],
-    playable: false,
+    playable: true,
     theme: 'SIM Swaps, Credential Harvesting & Authority Pressure',
-    topics: ['Executive BEC', 'SIM Cutoff Frauds', 'Voice/Deepfake Hooks', '2FA Fatigue', 'Aadhaar/PAN Abuse'],
+    topics: ['Executive BEC', 'SIM Cutoff Frauds', 'Authority Threats', '2FA Fatigue', 'Identity Boss'],
     accent: '#fbbf24',
   },
   {
@@ -54,8 +62,8 @@ export const WORLDS = [
     shortName: 'World 5: Dark Network',
     subtitle: 'Coordinated Multi-Stage Campaigns',
     levelRange: [21, 25],
-    playable: false,
-    theme: 'Adaptive AI Phishing & Persistent Threat Actors',
+    playable: true,
+    theme: 'Adaptive Obfuscation, Multi-Channel & Syndicate Ops',
     topics: ['High-Mutation Attacks', 'Spear Phishing', 'Multi-Channel Chains', 'Poisoned Links', 'Syndicate Boss'],
     accent: '#fb7185',
   },

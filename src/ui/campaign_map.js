@@ -1,13 +1,16 @@
 /**
- * Candy-Crush-inspired Campaign Progression Map & Analyst Profile / Achievements UI.
- * Displays 5 Worlds (World 1 playable with 5 winding levels + Worlds 2-5 future districts),
- * star ratings, locked/unlocked states, citizen consequences, and mission preview card.
+ * Endless Candy-Crush-Inspired Campaign Progression Map & Analyst Profile UI.
+ * Displays Worlds 1–5 + Endless Sectors dynamically, winding SVG level paths,
+ * handcrafted & validated procedural missions, star badges, and unlock logic.
  */
 
-import { LEVELS } from '../game/levels.js';
-import { getMissionProfile, WORLDS } from '../game/campaign.js';
+import {
+  getVisibleWorlds,
+  getWorldLevels,
+  getWorldMeta,
+} from '../game/campaign_manager.js';
 import { ACHIEVEMENTS, ANALYST_RANKS, computeAnalystRank } from '../game/stars.js';
-import { getCompletedCount, getTotalStars, isLevelUnlocked } from '../game/persistence.js';
+import { getCompletedCount, getTotalStars } from '../game/persistence.js';
 import { formatRupees } from '../game/scoring.js';
 import { resolveAssetUrl } from './cinematic.js';
 
@@ -20,19 +23,17 @@ function escapeHtml(str) {
     .replaceAll("'", '&#39;');
 }
 
-const PERSONA_AVATARS = ['👵🏽', '🧑🏽‍🎓', '👨🏽‍💼', '🛵', '👩🏽‍🏫'];
-
 function renderStarsInline(count, max = 3) {
   return Array.from({ length: max }, (_, i) =>
     `<span class="map-star ${i < count ? 'earned' : ''}" aria-hidden="true">${i < count ? '★' : '☆'}</span>`,
   ).join('');
 }
 
-function buildWindingPathSegments(points, unlockedLevel) {
+function buildWindingPathSegments(items) {
   const segs = [];
-  for (let i = 0; i < points.length - 1; i += 1) {
-    const p1 = points[i];
-    const p2 = points[i + 1];
+  for (let i = 0; i < items.length - 1; i += 1) {
+    const p1 = items[i].mission.mapPos;
+    const p2 = items[i + 1].mission.mapPos;
     const x1 = p1.x * 10;
     const y1 = p1.y * 4.2;
     const x2 = p2.x * 10;
@@ -41,7 +42,7 @@ function buildWindingPathSegments(points, unlockedLevel) {
     const cy1 = y1;
     const cx2 = x1 + (x2 - x1) * 0.55;
     const cy2 = y2;
-    const unlocked = unlockedLevel >= i + 2;
+    const unlocked = items[i + 1].unlocked;
     segs.push(
       `<path d="M ${x1} ${y1} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${x2} ${y2}" class="map-path-seg ${unlocked ? 'unlocked' : 'locked'}" />`,
     );
@@ -94,11 +95,11 @@ export function renderProfileModalHtml(save) {
 
         <div class="summary-grid" style="margin:0.85rem 0;">
           <div class="stat-box">
-            <span class="val">★ ${totalStars} / 15</span>
+            <span class="val">★ ${totalStars}</span>
             <span class="lbl">Campaign Stars</span>
           </div>
           <div class="stat-box">
-            <span class="val">${completedCount} / 5</span>
+            <span class="val">${completedCount}</span>
             <span class="lbl">Cases Cleared</span>
           </div>
           <div class="stat-box">
@@ -115,7 +116,7 @@ export function renderProfileModalHtml(save) {
           ${
             rankInfo.nextRank
               ? `Earn <strong>${rankInfo.starsToNext}★</strong> more to promote to <strong>${escapeHtml(rankInfo.nextRank.title)}</strong>.`
-              : 'Maximum World 1 rank reached — Chief Security Officer!'
+              : 'Maximum Analyst Rank achieved — endless missions continue across sectors!'
           }
         </p>
 
@@ -130,6 +131,7 @@ export function renderProfileModalHtml(save) {
 
 export function renderCampaignMapHtml({
   save,
+  bank,
   selectedWorldId = 1,
   selectedLevelId = 1,
   newlyUnlockedLevelId = null,
@@ -143,43 +145,43 @@ export function renderCampaignMapHtml({
   const deskUrl = resolveAssetUrl('assets/desk-workspace.jpg');
   const charUrl = resolveAssetUrl('assets/character-analyst.jpg');
 
-  const worldTabsHtml = WORLDS.map((w) => {
-    const active = w.id === selectedWorldId;
-    return `
-      <button
-        type="button"
-        class="world-tab ${active ? 'active' : ''} ${w.playable ? 'playable' : 'future'}"
-        data-world="${w.id}"
-        aria-pressed="${active ? 'true' : 'false'}"
-      >
-        <span class="world-tab-num">${w.playable ? '●' : '🔒'} W${w.id}</span>
-        <span class="world-tab-name">${escapeHtml(w.shortName.replace(/^World \d+:\s*/i, ''))}</span>
-      </button>
-    `;
-  }).join('');
+  const visibleWorlds = getVisibleWorlds(save);
+  const worldTabsHtml = visibleWorlds
+    .map((w) => {
+      const active = w.id === selectedWorldId;
+      return `
+        <button
+          type="button"
+          class="world-tab ${active ? 'active' : ''} ${w.worldUnlocked ? 'playable' : 'future'}"
+          data-world="${w.id}"
+          aria-pressed="${active ? 'true' : 'false'}"
+        >
+          <span class="world-tab-num">${w.worldUnlocked ? '●' : '🔒'} W${w.id}</span>
+          <span class="world-tab-name">${escapeHtml(w.shortName.replace(/^World \d+:\s*/i, ''))}</span>
+        </button>
+      `;
+    })
+    .join('');
 
-  const activeWorld = WORLDS.find((w) => w.id === selectedWorldId) || WORLDS[0];
+  const activeWorld = getWorldMeta(selectedWorldId);
+  const worldUnlocked = (save?.unlockedLevel || 1) >= activeWorld.levelRange[0];
+  const worldItems = getWorldLevels(save, selectedWorldId, bank);
+  const svgPaths = buildWindingPathSegments(worldItems);
 
-  let mainBoardHtml = '';
-  let previewDockHtml = '';
+  const worldCleared = worldItems.filter((it) => (it.rec.bestStars || 0) >= 1).length;
+  const worldStars = worldItems.reduce((acc, it) => acc + (it.rec.bestStars || 0), 0);
 
-  if (activeWorld.playable) {
-    const points = LEVELS.map((lv) => getMissionProfile(lv.id).mapPos);
-    const svgPaths = buildWindingPathSegments(points, save.unlockedLevel);
-
-    const nodesHtml = LEVELS.map((lv, idx) => {
-      const profile = getMissionProfile(lv.id);
-      const unlocked = isLevelUnlocked(save, lv.id);
-      const rec = save.levels?.[lv.id] || {};
+  const nodesHtml = worldItems
+    .map(({ mission, unlocked, rec }) => {
       const bestStars = rec.bestStars || 0;
       const completed = bestStars >= 1;
-      const isFrontier = unlocked && !completed && lv.id === save.unlockedLevel;
-      const isSelected = lv.id === selectedLevelId;
-      const justUnlocked = lv.id === newlyUnlockedLevelId;
-      const avatar = PERSONA_AVATARS[idx] || '🛡️';
+      const isFrontier = unlocked && !completed && mission.levelNumber === save.unlockedLevel;
+      const isSelected = mission.levelNumber === selectedLevelId;
+      const justUnlocked = mission.levelNumber === newlyUnlockedLevelId;
+      const numLabel = mission.levelNumber < 10 ? `0${mission.levelNumber}` : `${mission.levelNumber}`;
       const outcomeBadge =
         rec.lastOutcome === 'protected'
-          ? '<span class="node-citizen-tag ok">🛡️ Protected</span>'
+          ? '<span class="node-citizen-tag ok">🛡️ Safe</span>'
           : rec.lastOutcome === 'compromised'
             ? '<span class="node-citizen-tag warn">⚠ Retry</span>'
             : '';
@@ -187,113 +189,37 @@ export function renderCampaignMapHtml({
       return `
         <button
           type="button"
-          class="map-node ${unlocked ? 'unlocked' : 'locked'} ${completed ? 'completed' : ''} ${isFrontier ? 'frontier' : ''} ${profile.isBoss ? 'boss' : ''} ${isSelected ? 'selected' : ''} ${justUnlocked ? 'just-unlocked' : ''}"
-          style="left:${profile.mapPos.x}%;top:${profile.mapPos.y}%;"
-          data-map-level="${lv.id}"
-          aria-label="Case ${lv.id}: ${escapeHtml(lv.title)} (${unlocked ? `${bestStars} of 3 stars` : 'Locked'})"
+          class="map-node ${unlocked ? 'unlocked' : 'locked'} ${completed ? 'completed' : ''} ${isFrontier ? 'frontier' : ''} ${mission.isBoss ? 'boss' : ''} ${isSelected ? 'selected' : ''} ${justUnlocked ? 'just-unlocked' : ''}"
+          style="left:${mission.mapPos.x}%;top:${mission.mapPos.y}%;"
+          data-map-level="${mission.levelNumber}"
+          aria-label="Case ${numLabel}: ${escapeHtml(mission.title)} (${unlocked ? `${bestStars} of 3 stars` : 'Locked'})"
         >
-          <span class="map-node-badge">${profile.isBoss ? 'BOSS' : `0${lv.id}`}</span>
-          <span class="map-node-avatar" aria-hidden="true">${unlocked ? avatar : '🔒'}</span>
+          <span class="map-node-badge">${mission.isBoss ? 'BOSS' : numLabel}</span>
+          <span class="map-node-avatar" aria-hidden="true">${unlocked ? mission.personaAvatar || '🛡️' : '🔒'}</span>
           <span class="map-node-stars">${unlocked ? renderStarsInline(bestStars) : '<span class="map-lock-txt">LOCKED</span>'}</span>
-          <span class="map-node-title">${escapeHtml(lv.personaName.split(' ')[0])}</span>
+          <span class="map-node-title">${escapeHtml(mission.personaName.split(' ')[0])}</span>
           ${outcomeBadge}
         </button>
       `;
-    }).join('');
+    })
+    .join('');
 
-    mainBoardHtml = `
-      <div class="map-board" role="region" aria-label="World 1 progression path">
-        <div class="map-board-grid" aria-hidden="true"></div>
-        <div class="map-world-banner">
-          <div>
-            <span class="level-tag">${escapeHtml(activeWorld.name)}</span>
-            <h2 style="margin:0.12rem 0 0;font-size:1.1rem;">${escapeHtml(activeWorld.subtitle)}</h2>
-          </div>
-          <span class="pill">★ ${totalStars} / 15 Stars · ${completedCount}/5 Cleared</span>
-        </div>
-
-        <svg class="map-svg-path" viewBox="0 0 1000 420" preserveAspectRatio="none" aria-hidden="true">
-          ${svgPaths}
-        </svg>
-
-        <div class="map-nodes-layer">
-          ${nodesHtml}
-        </div>
-      </div>
-    `;
-
-    const selLevel = LEVELS.find((l) => l.id === selectedLevelId) || LEVELS[0];
-    const selProfile = getMissionProfile(selLevel.id);
-    const selUnlocked = isLevelUnlocked(save, selLevel.id);
-    const selRec = save.levels?.[selLevel.id] || {};
-    const selAvatar = PERSONA_AVATARS[selLevel.id - 1] || '🛡️';
-    const statusLabel = selUnlocked
-      ? selRec.bestStars >= 1
-        ? `Cleared (${selRec.bestStars}★ · Best ${selRec.bestScore} pts)`
-        : 'Unlocked & Ready'
-      : `Locked — Clear Case 0${selLevel.id - 1} with at least 1★ to unlock`;
-
-    previewDockHtml = `
-      <aside class="map-detail-dock" aria-label="Selected mission details">
-        <div class="map-detail-left">
-          <div class="map-detail-avatar">${selUnlocked ? selAvatar : '🔒'}</div>
-          <div>
-            <div style="display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;">
-              <span class="level-tag">Case 0${selLevel.id} · ${escapeHtml(selProfile.typeLabel)}</span>
-              <span class="pill">${escapeHtml(selProfile.difficultyLabel)}</span>
-              <span class="pill">${selUnlocked ? renderStarsInline(selRec.bestStars || 0) : '🔒 Locked'}</span>
-            </div>
-            <h3 style="margin:0.2rem 0 0.15rem;font-size:1.08rem;">
-              ${escapeHtml(selLevel.title)} — ${escapeHtml(selLevel.personaName)}
-            </h3>
-            <p style="margin:0;font-size:0.83rem;color:var(--muted);">
-              ${escapeHtml(selProfile.storyHook)}
-            </p>
-            <p style="margin:0.32rem 0 0;font-size:0.77rem;color:${selUnlocked ? '#7dd3fc' : '#fda4af'};">
-              <strong>Status:</strong> ${escapeHtml(statusLabel)} ·
-              <strong>Savings at risk:</strong> ${formatRupees(selLevel.startingSavings)}
-            </p>
-            ${
-              mapNotice
-                ? `<p class="map-notice-inline" role="status">${escapeHtml(mapNotice)}</p>`
-                : ''
-            }
-          </div>
-        </div>
-
-        <div class="map-detail-actions">
-          <button
-            type="button"
-            id="map-open-briefing-btn"
-            class="btn-primary"
-            ${selUnlocked ? '' : 'disabled'}
-            style="margin-top:0;white-space:nowrap;"
-          >
-            ${selUnlocked ? (selRec.bestStars >= 1 ? '▶ Replay Mission Briefing' : '▶ Start Mission Briefing') : '🔒 Case Locked'}
-          </button>
-        </div>
-      </aside>
-    `;
-  } else {
-    mainBoardHtml = `
-      <div class="map-board map-future-board" role="region" aria-label="${escapeHtml(activeWorld.name)}">
-        <div class="map-future-card">
-          <span class="level-tag" style="color:${activeWorld.accent};">FUTURE CAMPAIGN DISTRICT · LEVELS ${activeWorld.levelRange[0]}–${activeWorld.levelRange[1]}</span>
-          <h2 style="margin:0.3rem 0 0.35rem;">🔒 ${escapeHtml(activeWorld.name)}</h2>
-          <p style="color:var(--muted);max-width:560px;margin:0 auto 0.9rem;">
-            <strong>Theme:</strong> ${escapeHtml(activeWorld.theme)}.
-            Complete <strong>World 1: The First Shift</strong> (5 playable missions) in the current build first—future chapters plug straight into this campaign architecture.
-          </p>
-          <div class="flags-grid" style="justify-content:center;margin-bottom:1rem;">
-            ${activeWorld.topics.map((t) => `<span class="pill">${escapeHtml(t)}</span>`).join('')}
-          </div>
-          <button type="button" id="map-return-w1-btn" class="btn-primary">
-            ← Return to World 1 (Active Shift)
-          </button>
-        </div>
-      </div>
-    `;
-  }
+  const selItem =
+    worldItems.find((it) => it.mission.levelNumber === selectedLevelId) || worldItems[0];
+  const selMission = selItem.mission;
+  const selUnlocked = selItem.unlocked;
+  const selRec = selItem.rec;
+  const selNumLabel =
+    selMission.levelNumber < 10 ? `0${selMission.levelNumber}` : `${selMission.levelNumber}`;
+  const statusLabel = selUnlocked
+    ? selRec.bestStars >= 1
+      ? `Cleared (${selRec.bestStars}★ · Best ${selRec.bestScore} pts)`
+      : 'Unlocked & Ready'
+    : `Locked — Clear Case ${selMission.levelNumber - 1 < 10 ? `0${selMission.levelNumber - 1}` : selMission.levelNumber - 1} with at least 1★ to unlock`;
+  const sourceBadge =
+    selMission.source === 'handcrafted'
+      ? '<span class="pill">Handcrafted Case</span>'
+      : '<span class="pill" title="Generated deterministically offline and validated locally before saving">Procedural · Validated</span>';
 
   return `
     <div class="campaign-world">
@@ -304,10 +230,10 @@ export function renderCampaignMapHtml({
         <div class="campaign-brand">
           <img src="${charUrl}" alt="Cris" class="campaign-cris-thumb" />
           <div>
-            <span class="level-tag">PHISHING GROUND · CAMPAIGN MAP</span>
+            <span class="level-tag">PHISHING GROUND · ENDLESS CAMPAIGN</span>
             <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">
               <strong style="font-size:1rem;">${rankInfo.rank.badge} ${escapeHtml(rankInfo.rank.title)}</strong>
-              <span class="pill">★ ${totalStars} / 15</span>
+              <span class="pill">★ ${totalStars} Stars · ${completedCount} Cleared</span>
             </div>
           </div>
         </div>
@@ -328,8 +254,70 @@ export function renderCampaignMapHtml({
 
       <main class="campaign-main">
         <nav class="world-tabs" aria-label="Campaign worlds">${worldTabsHtml}</nav>
-        ${mainBoardHtml}
-        ${previewDockHtml}
+
+        <div class="map-board" role="region" aria-label="${escapeHtml(activeWorld.name)} progression path">
+          <div class="map-board-grid" aria-hidden="true"></div>
+          <div class="map-world-banner">
+            <div>
+              <span class="level-tag" style="color:${activeWorld.accent};">${escapeHtml(activeWorld.name)} · LEVELS ${activeWorld.levelRange[0]}–${activeWorld.levelRange[1]}</span>
+              <h2 style="margin:0.12rem 0 0;font-size:1.1rem;">
+                ${worldUnlocked ? '' : '🔒 '}${escapeHtml(activeWorld.subtitle)}
+              </h2>
+            </div>
+            <span class="pill">★ ${worldStars} / 15 Stars · ${worldCleared}/5 Cleared</span>
+          </div>
+
+          <svg class="map-svg-path" viewBox="0 0 1000 420" preserveAspectRatio="none" aria-hidden="true">
+            ${svgPaths}
+          </svg>
+
+          <div class="map-nodes-layer">
+            ${nodesHtml}
+          </div>
+        </div>
+
+        <aside class="map-detail-dock" aria-label="Selected mission details">
+          <div class="map-detail-left">
+            <div class="map-detail-avatar">${selUnlocked ? selMission.personaAvatar || '🛡️' : '🔒'}</div>
+            <div>
+              <div style="display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;">
+                <span class="level-tag">Case ${selNumLabel} · ${escapeHtml(selMission.typeLabel)}</span>
+                <span class="pill">${escapeHtml(selMission.difficultyLabel)}</span>
+                ${sourceBadge}
+                <span class="pill">${selUnlocked ? renderStarsInline(selRec.bestStars || 0) : '🔒 Locked'}</span>
+              </div>
+              <h3 style="margin:0.2rem 0 0.15rem;font-size:1.08rem;">
+                ${escapeHtml(selMission.title)} — ${escapeHtml(selMission.personaName)}
+              </h3>
+              <p style="margin:0;font-size:0.83rem;color:var(--muted);">
+                ${escapeHtml(selMission.storyHook)}
+              </p>
+              <p style="margin:0.32rem 0 0;font-size:0.77rem;color:${selUnlocked ? '#7dd3fc' : '#fda4af'};">
+                <strong>Status:</strong> ${escapeHtml(statusLabel)} ·
+                <strong>Savings at risk:</strong> ${formatRupees(selMission.startingSavings)}
+              </p>
+              ${
+                !worldUnlocked
+                  ? `<p class="map-notice-inline">District locked: Clear Case ${activeWorld.levelRange[0] - 1} Boss first to unlock ${escapeHtml(activeWorld.shortName)}.</p>`
+                  : mapNotice
+                    ? `<p class="map-notice-inline" role="status">${escapeHtml(mapNotice)}</p>`
+                    : ''
+              }
+            </div>
+          </div>
+
+          <div class="map-detail-actions">
+            <button
+              type="button"
+              id="map-open-briefing-btn"
+              class="btn-primary"
+              ${selUnlocked ? '' : 'disabled'}
+              style="margin-top:0;white-space:nowrap;"
+            >
+              ${selUnlocked ? (selRec.bestStars >= 1 ? '▶ Replay Mission Briefing' : '▶ Start Mission Briefing') : '🔒 Case Locked'}
+            </button>
+          </div>
+        </aside>
       </main>
 
       ${showProfileModal ? renderProfileModalHtml(save) : ''}

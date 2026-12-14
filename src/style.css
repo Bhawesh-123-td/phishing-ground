@@ -902,10 +902,40 @@ input:focus-visible,
 
 .desk-world-bg {
   position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: center;
+  top: 44px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
   z-index: 0;
+}
+
+.desk-coord-plane {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: max(100%, calc((100vh - 44px) * 1024 / 577));
+  height: max(100%, calc(100vw * 577 / 1024));
+  aspect-ratio: 1024 / 577;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.desk-hits-plane {
+  z-index: 7;
+  overflow: visible;
+}
+
+.desk-photo-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
+  pointer-events: none;
 }
 
 .desk-light-overlay {
@@ -913,11 +943,10 @@ input:focus-visible,
   inset: 0;
   background:
     radial-gradient(circle at 12% 24%, rgba(251, 191, 36, 0.2) 0%, transparent 36%),
-    radial-gradient(circle at 79% 52%, rgba(56, 189, 248, 0.18) 0%, transparent 32%),
-    linear-gradient(180deg, rgba(3, 6, 14, 0.42) 0%, rgba(3, 6, 14, 0.14) 30%, rgba(3, 6, 14, 0.38) 100%);
+    radial-gradient(circle at 79% 52%, rgba(56, 189, 248, 0.16) 0%, transparent 32%),
+    linear-gradient(180deg, rgba(3, 6, 14, 0.4) 0%, rgba(3, 6, 14, 0.14) 30%, rgba(3, 6, 14, 0.38) 100%);
   pointer-events: none;
   z-index: 1;
-  animation: lampBreathe 4.5s ease-in-out infinite;
 }
 
 /* Slim Top Status Edge */
@@ -1001,6 +1030,7 @@ input:focus-visible,
 .desk-hit {
   position: absolute;
   z-index: 8;
+  pointer-events: auto;
   background: transparent;
   border: 2px solid transparent;
   border-radius: 0.9rem;
@@ -1076,8 +1106,8 @@ input:focus-visible,
 .hit-laptop {
   top: 0%;
   left: 22%;
-  width: 43%;
-  height: 36%;
+  width: 42%;
+  height: 35%;
 }
 
 .hit-laptop .hit-label {
@@ -1092,9 +1122,9 @@ input:focus-visible,
 }
 
 .hit-laptop.hit-alert {
-  border-color: rgba(251, 191, 36, 0.8);
+  border-color: rgba(251, 191, 36, 0.85);
   background: rgba(251, 191, 36, 0.08);
-  animation: objAlertPulse 1.7s infinite;
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.28);
 }
 
 .hit-laptop.hit-alert .hit-label {
@@ -1109,10 +1139,10 @@ input:focus-visible,
 
 /* Middle-right glowing blue mouse -> runs On-Device AI Co-pilot Scan */
 .hit-mouse {
-  top: 37%;
+  top: 38%;
   left: 71%;
   width: 15%;
-  height: 28%;
+  height: 27%;
 }
 
 .hit-mouse .hit-label {
@@ -1498,40 +1528,85 @@ input:focus-visible,
 .word-pill.scam { background: var(--danger-bg); border-color: rgba(251, 113, 133, 0.45); }
 .word-pill.safe { background: var(--safe-bg); border-color: rgba(52, 211, 153, 0.45); }
 
-/* Live Character Reaction Comms Frame (Bottom-Right Desk Dock) */
+/* Articulated Seated Analyst Dock + Opening Sequence Stage */
 .char-reaction-dock {
   position: fixed;
   right: 1rem;
   bottom: 0.9rem;
   z-index: 14;
-  width: min(92vw, 310px);
+  width: min(92vw, 355px);
   display: flex;
-  gap: 0.65rem;
+  gap: 0.7rem;
   align-items: center;
-  padding: 0.55rem 0.75rem;
-  border-radius: 0.85rem;
-  background: rgba(6, 11, 22, 0.9);
+  padding: 0.52rem 0.75rem;
+  border-radius: 0.9rem;
+  background: rgba(6, 11, 22, 0.92);
   border: 1px solid var(--border);
   backdrop-filter: blur(12px);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.68);
   transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
-.char-reaction-dock.mood-happy { border-color: rgba(52, 211, 153, 0.82); box-shadow: 0 0 26px rgba(52, 211, 153, 0.28); }
-.char-reaction-dock.mood-alert { border-color: rgba(251, 113, 133, 0.85); box-shadow: 0 0 26px rgba(251, 113, 133, 0.28); }
-.char-reaction-dock.mood-scanning { border-color: rgba(56, 189, 248, 0.85); box-shadow: 0 0 26px rgba(56, 189, 248, 0.3); }
+.char-reaction-dock.mood-happy { border-color: rgba(52, 211, 153, 0.82); box-shadow: 0 0 22px rgba(52, 211, 153, 0.25); }
+.char-reaction-dock.mood-alert { border-color: rgba(251, 113, 133, 0.85); box-shadow: 0 0 22px rgba(251, 113, 133, 0.25); }
+.char-reaction-dock.mood-scanning { border-color: rgba(56, 189, 248, 0.85); box-shadow: 0 0 22px rgba(56, 189, 248, 0.28); }
 
-.char-portrait-wrap {
+.char-rig-wrap {
   position: relative;
-  width: 66px;
-  height: 66px;
+  width: 112px;
+  height: 80px;
   border-radius: 0.65rem;
   overflow: hidden;
   border: 1.5px solid var(--border);
   flex-shrink: 0;
+  background: #060c18;
 }
 
-.char-portrait-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.analyst-rig-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.desk-opening-overlay {
+  position: fixed;
+  inset: 44px 0 0 0;
+  z-index: 18;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(2, 6, 14, 0.45);
+  backdrop-filter: blur(3px);
+}
+
+.desk-opening-card {
+  width: min(94vw, 560px);
+  padding: 1.1rem;
+  border-radius: 1rem;
+  background: rgba(6, 11, 22, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.8);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.desk-opening-viewport {
+  width: 100%;
+  aspect-ratio: 320 / 230;
+  border-radius: 0.8rem;
+  overflow: hidden;
+  border: 1px solid rgba(92, 134, 194, 0.4);
+  background: #060c18;
+}
+
+.desk-opening-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+}
 
 .char-status-chip {
   position: absolute;
@@ -1554,10 +1629,10 @@ input:focus-visible,
 .char-dock-name { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.1em; color: var(--amber); text-transform: uppercase; }
 .char-dock-line { margin: 0.12rem 0 0; font-size: 0.76rem; color: #e2e8f0; line-height: 1.35; }
 
-/* Responsive Fallback for Narrow/Mobile Screens so desk objects & inspector stack cleanly */
-@media (max-width: 860px) {
+/* Responsive Fallback for Narrow/Tablet/Mobile Screens so desk objects & inspector never crop or overlap */
+@media (max-width: 900px) {
   .desk-stage-area {
-    padding: 0.75rem 0.75rem 6rem;
+    padding: 0.75rem 0.75rem 7.5rem;
     display: flex;
     flex-direction: column;
     gap: 0.65rem;
