@@ -1,0 +1,18 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # Node LTS for reproducible builds (local dev machine runs Node v25.2.1).
+  NODE_VERSION = "22"
+
+# Model and WASM files are versioned by redeploys; keep caching modest.
+[[headers]]
+  for = "/ort/*"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"
+
+[[headers]]
+  for = "/models/*"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"

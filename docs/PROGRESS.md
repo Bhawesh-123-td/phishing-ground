@@ -12,9 +12,15 @@
 ## P2: Game Core — MUST (Completed)
 - Installed `onnxruntime-web@1.31.1` and added `scripts/stage-ort.mjs` (`postinstall`, `predev`, `prebuild`) so `ort-wasm-simd-threaded.mjs` and `.wasm` are served locally from `public/ort/` with zero CDN calls.
 - Implemented `src/ai/scorer.js` (`OnDeviceScorer`) with `performance.now()` latency tracking (`last`, `p50`, `p95`) and single-call batched word-occlusion explanations (`explainWithOcclusion`).
-- Built `src/data/game_messages.json` (204 curated unseen-template + wild messages), `src/game/levels.js` (Levels 1–3: Meera Devi, Aarav Verma, Ramesh Gupta), `src/game/sampler.js` (adaptive softmax family sampler), and `src/game/scoring.js`.
-- Built Suraksha Desk accessible dark UI (`index.html`, `src/style.css`, `src/main.js`) with phone-inbox cards, `SAFE [S]` / `SCAM [F]`, up to 2 red-flag chips (`1`–`6`), savings meter, per-message timer toggle, and 3 AI Co-pilot Scans per level.
-- Verified `npm run build` (`dist/` built cleanly in `1.57s`) and `node training/test_game_core.mjs` (`204` messages, adaptive sampler `p_upi=0.709 > p_kyc=0.041`, `0` external URLs).
+- Built `src/data/game_messages.json` (204 curated unseen-template + wild messages), `src/game/levels.js` (Levels 1–3), `src/game/sampler.js`, `src/game/scoring.js`, and Suraksha Desk dark UI. Commit `96e24d0`.
 
-## Next: P2.5 Deploy v0
-- Provide step-by-step free static deploy instructions (Netlify / GitHub Pages) and a post-deploy verification checklist for WASM + ONNX assets on the live URL.
+## P2.5: Deploy v0 (Completed)
+- Added `netlify.toml` (Node 22, `npm run build`, `dist`, Cache-Control headers for `/ort/*` and `/models/*`) and `.github/workflows/deploy-pages.yml` (GitHub Actions Pages workflow).
+- Wrote `docs/DEPLOY.md` with step-by-step GitHub push, Netlify (primary) and GitHub Pages (backup) deploy instructions, post-deploy verification checklist, and troubleshooting.
+- Verified `npm run build` (`dist/`: 9 files, 32,026,096 bytes) and added `training/test_ortweb_node.mjs` + `training/make_ort_reference.py`: ORT-Web (WASM, Node) matched Python ORT across all 60 wild messages (`max prob diff = 2.38e-7`, `0` argmax mismatches) and ran a 19-variant occlusion batch in one call.
+- Note: automated browser verification of `dist/` was stopped by the user; verify live loading in your own browser using the checklist in `docs/DEPLOY.md`.
+
+## Next: P3 Intel Proof (MUST + SHOULD)
+- Install `openvino` in `.venv`, write `intel/benchmark_openvino.py` to convert ONNX -> OpenVINO IR, verify output parity vs ONNX Runtime CPU, and benchmark batch sizes 1, 8, 32 (warmup + many reps, p50/p95 latency & throughput) -> `public/benchmarks.json`.
+- Add the "Under the hood" panel showing live latency + measured benchmarks.
+- SHOULD: add optional local FastAPI OpenVINO server (`server/app.py`) + Engine toggle (`Browser WASM` / `Local OpenVINO`).
