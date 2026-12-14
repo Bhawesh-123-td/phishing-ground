@@ -400,16 +400,16 @@
       "m_0.5": {
         "m": 0.5,
         "scam_count": 1000,
-        "evasion_rate_argmax_safe": 0.088,
-        "evasion_rate_risk_lt_0_5": 0.045,
-        "mean_scam_risk": 0.8796
+        "evasion_rate_argmax_safe": 0.094,
+        "evasion_rate_risk_lt_0_5": 0.049,
+        "mean_scam_risk": 0.8801
       },
       "m_1.0": {
         "m": 1,
         "scam_count": 1000,
-        "evasion_rate_argmax_safe": 0.215,
+        "evasion_rate_argmax_safe": 0.222,
         "evasion_rate_risk_lt_0_5": 0.091,
-        "mean_scam_risk": 0.8038
+        "mean_scam_risk": 0.8071
       }
     },
     "wild_scams": {
@@ -425,14 +425,14 @@
         "scam_count": 50,
         "evasion_rate_argmax_safe": 0.02,
         "evasion_rate_risk_lt_0_5": 0.02,
-        "mean_scam_risk": 0.9087
+        "mean_scam_risk": 0.9046
       },
       "m_1.0": {
         "m": 1,
         "scam_count": 50,
-        "evasion_rate_argmax_safe": 0.14,
-        "evasion_rate_risk_lt_0_5": 0.04,
-        "mean_scam_risk": 0.8406
+        "evasion_rate_argmax_safe": 0.18,
+        "evasion_rate_risk_lt_0_5": 0.02,
+        "mean_scam_risk": 0.834
       }
     },
     "honest_note": "Evasion rate = share of scam messages misclassified as safe_legit. Higher mutation intensity m breaks word/char n-grams via leetspeak, Hinglish, and letter spacing, reducing Co-pilot reliability."

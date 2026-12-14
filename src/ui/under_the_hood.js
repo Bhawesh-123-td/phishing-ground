@@ -77,7 +77,7 @@ export function renderUnderTheHoodPanel({
 
   const liveTelemetry = `
     <div class="uth-section">
-      <h4>Live Latency (Current Browser Session)</h4>
+      <h4>Live Session Telemetry (${scorer.engine === 'openvino' ? 'Local OpenVINO CPU' : 'Browser WASM CPU'})</h4>
       <div class="summary-grid" style="margin:0.5rem 0 0;">
         <div class="stat-box">
           <span class="val">${scorer.engine === 'openvino' ? 'OpenVINO' : 'WASM'}</span>

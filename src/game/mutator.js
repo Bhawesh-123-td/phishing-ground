@@ -135,6 +135,14 @@ export function mutateMessage(text, m = 0, { isScam = true, rng = Math.random } 
     applied.push('emoji-padding');
   }
 
+  // Protect fictional URLs from leetspeak / letter-spacing mangling
+  const protectedUrls = [];
+  out = out.replace(/(?:https?:\/\/)?[a-z0-9.-]+\.example\.(?:invalid|test)(?:\/[^\s,;]*)?/gi, (mUrl) => {
+    const token = `__URL${protectedUrls.length}__`;
+    protectedUrls.push(mUrl);
+    return token;
+  });
+
   // 5. Leetspeak on scam trigger words
   if (intensity >= 0.45) {
     let leetChanged = false;
@@ -172,6 +180,11 @@ export function mutateMessage(text, m = 0, { isScam = true, rng = Math.random } 
         .join(' ');
     }
     if (spaceChanged) applied.push('letter-spacing');
+  }
+
+  // Restore protected fictional URLs intact
+  for (let i = 0; i < protectedUrls.length; i += 1) {
+    out = out.replace(`__URL${i}__`, protectedUrls[i]);
   }
 
   return { text: out, intensity, applied };

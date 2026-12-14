@@ -43,6 +43,8 @@ const state = {
   timerExpired: false,
   soundMuted: false,
   lastHitShake: false,
+  animateNewMsg: false,
+  animateStamp: false,
 
   familyStats: createFamilyStats(),
   recentOutcomes: [],
@@ -148,6 +150,8 @@ function loadNextMessage(playSound = true) {
   state.scanning = false;
   state.feedback = null;
   state.lastHitShake = false;
+  state.animateNewMsg = true;
+  state.animateStamp = false;
   startTimer();
   if (playSound) playPing();
 }
@@ -202,6 +206,7 @@ function submitVerdict(choice) {
   state.bestStreak = Math.max(state.bestStreak, state.streak);
   state.feedback = result;
   state.lastHitShake = !result.verdictCorrect;
+  state.animateStamp = true;
 
   if (result.verdictCorrect) {
     playCorrect();
@@ -240,8 +245,7 @@ function advanceMessage() {
   const level = LEVELS[state.levelIndex];
   if (state.savings <= 0 || state.messageIndex + 1 >= level.roundSize) {
     stopTimer();
-    const isFinalLevel = state.levelIndex === LEVELS.length - 1;
-    state.screen = isFinalLevel ? 'skill_report' : 'level_end';
+    state.screen = 'level_end';
     if (state.savings > 0) playLevelClear();
     render();
     return;
@@ -338,11 +342,13 @@ function renderScanPanel() {
     )
     .join('');
 
+  const engineTag = out.engineUsed === 'openvino' ? 'Local OpenVINO CPU' : 'Browser WASM';
+
   return `
     <div class="scan-result" aria-live="polite">
       <div class="scan-head">
         <span class="risk-badge ${riskClass}">${riskIcon} ${riskPct}% Scam Risk · ${escapeHtml(predLabel)}</span>
-        <span class="latency-text">Batched ${out.batchSize} variants in ${out.latencyMs.toFixed(2)} ms</span>
+        <span class="latency-text">Batched ${out.batchSize} variants in ${out.latencyMs.toFixed(2)} ms · ${engineTag}</span>
       </div>
       <div>
         <strong style="font-size:0.78rem;color:var(--muted);">Word-occlusion drivers (1 batched inference call):</strong>
@@ -419,7 +425,13 @@ function renderTitleScreen() {
         <button type="button" id="start-shift-btn" class="btn-start-game">
           ▶ START SHIFT (CASE 01)
         </button>
-        <span class="pill pill-privacy">🔒 Zero Cloud Calls · Runs Locally in Browser WASM</span>
+        <span class="pill pill-privacy">
+          ${
+            scorer.engine === 'openvino'
+              ? '🔒 Zero Cloud Calls · Running on Local Intel OpenVINO CPU'
+              : '🔒 Zero Cloud Calls · Running Locally in Browser WASM'
+          }
+        </span>
       </div>
 
       <div class="how-grid">
@@ -630,7 +642,7 @@ function renderPlayArea() {
         : fb.outcome === 'missed_scam'
           ? `💸 SCAMMED ${formatRupees(fb.savingsDelta)}`
           : '⚠️ FALSE ALARM';
-    stampHtml = `<div class="verdict-stamp ${fb.verdictCorrect ? 'ok' : 'bad'}" aria-hidden="true">${stampText}</div>`;
+    stampHtml = `<div class="stamp-row"><div class="verdict-stamp ${fb.verdictCorrect ? 'ok' : 'bad'} ${state.animateStamp ? 'animate-stamp' : ''}" aria-hidden="true">${stampText}</div></div>`;
 
     feedbackHtml = `
       <div class="feedback-card ${fb.outcome}" role="status" aria-live="polite">
@@ -668,7 +680,7 @@ function renderPlayArea() {
         ${timerHtml}
       </div>
 
-      <article class="phone-frame ${state.scanning ? 'scanning' : ''}">
+      <article class="phone-frame ${state.scanning ? 'scanning' : ''} ${state.animateNewMsg ? 'animate-in' : ''}">
         <div class="phone-statusbar" aria-hidden="true">
           <span>9:41</span>
           <span class="phone-notch"></span>
@@ -826,6 +838,11 @@ function bindEvents() {
 
   document.getElementById('recheck-ov-btn')?.addEventListener('click', async () => {
     await scorer.probeLocalOpenVino();
+    if (scorer.localServer.available) {
+      state.modelStatus = 'ready';
+      state.modelError = null;
+    }
+    state.latencyStats = scorer.getLatencyStats(scorer.engine);
     render();
   });
 
@@ -942,6 +959,10 @@ function render() {
     </main>
   `;
   bindEvents();
+  // Reset one-shot animations so flag/mute/panel toggles never replay them
+  state.animateNewMsg = false;
+  state.animateStamp = false;
+  state.lastHitShake = false;
 }
 
 window.addEventListener('keydown', (e) => {
@@ -997,10 +1018,24 @@ async function boot() {
       render();
     });
 
-  scorer.probeLocalOpenVino().then(() => {
-    render();
-  });
+  // 1. Probe local OpenVINO first (fast on localhost; instant no-op on hosted builds)
+  await scorer.probeLocalOpenVino();
 
+  if (scorer.localServer.available) {
+    state.modelStatus = 'ready';
+    try {
+      const warm = await scorer.scoreMessage(MESSAGE_BANK[0].text);
+      state.latencyStats = warm.stats;
+    } catch {
+      state.latencyStats = scorer.getLatencyStats('openvino');
+    }
+    render();
+    // Preload WASM silently in background so switching engines or fallback is instant
+    scorer.init().catch(() => {});
+    return;
+  }
+
+  // 2. Otherwise initialize Browser WASM (hosted build or local without server/app.py)
   try {
     await scorer.init();
     state.modelStatus = 'ready';
