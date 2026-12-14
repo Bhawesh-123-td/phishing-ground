@@ -13,8 +13,8 @@ export function resolveAssetUrl(relPath) {
 const SHOTS = [
   {
     durationMs: 4800,
-    tag: 'SURAKSHA DESK · 23:40 HRS',
-    speaker: 'ARJUN · NIGHT ANALYST',
+    tag: 'CIPHER DESK · 23:40 HRS',
+    speaker: 'CRIS · NIGHT ANALYST',
     title: 'THE MAN AT THE DESK',
     caption:
       '11:40 PM. The city is asleep—but the scam networks are just getting started.',
@@ -22,7 +22,7 @@ const SHOTS = [
   {
     durationMs: 5200,
     tag: 'INCOMING THREAT WAVE',
-    speaker: 'ARJUN · NIGHT ANALYST',
+    speaker: 'CRIS · NIGHT ANALYST',
     title: 'FIVE CITIZENS ON THE LINE',
     caption:
       'Five citizens are counting on this desk tonight—a retired teacher, a student, a shopkeeper, a delivery rider, a first-time UPI user. One wrong click wipes out their savings.',
@@ -30,7 +30,7 @@ const SHOTS = [
   {
     durationMs: null,
     tag: 'YOUR APPROACH TONIGHT',
-    speaker: 'ARJUN · NIGHT ANALYST',
+    speaker: 'CRIS · NIGHT ANALYST',
     title: 'HOW WILL YOU RUN THIS SHIFT?',
     caption:
       'The phone and laptop are already lighting up. Choose how you will work tonight:',
@@ -50,7 +50,7 @@ const SHOTS = [
   {
     durationMs: 4200,
     tag: 'ENTERING WORKSPACE',
-    speaker: 'ARJUN · SURAKSHA DESK',
+    speaker: 'CRIS · CIPHER DESK',
     title: 'ON-DEVICE AI SHIELD ONLINE',
     captionByStance: {
       instinct:
@@ -125,13 +125,13 @@ export function renderCinematicHtml(shotIndex, chosenStance = null) {
             ? `
           <div class="cine-char-rig">
             <div class="cine-rim-glow" aria-hidden="true"></div>
-            <img src="${charUrl}" alt="Arjun, the Suraksha Desk analyst in black" class="cine-char-img" />
+            <img src="${charUrl}" alt="Cris, the Cipher Desk analyst in black" class="cine-char-img" />
             <div class="cine-scan-overlay" aria-hidden="true"></div>
           </div>
         `
             : `
           <div class="cine-desk-dive-full">
-            <img src="${deskUrl}" alt="Suraksha Desk physical workspace" class="cine-dive-img-full" />
+            <img src="${deskUrl}" alt="Cipher Desk physical workspace" class="cine-dive-img-full" />
             <div class="cine-dive-vignette" aria-hidden="true"></div>
             <div class="cine-shield-hud" aria-hidden="true">
               <div class="cine-hud-corners">

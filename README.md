@@ -1,4 +1,4 @@
-# Phishing Ground — Suraksha Desk
+# Phishing Ground — Cipher Desk
 
 **Game for Good 2026 (CMRIT AI&DS x Intel) — Track 3: Humanity XP**
 
@@ -9,7 +9,7 @@
 
 ## What It Is
 
-**Phishing Ground** is an interactive scam-defense training game set at the **Suraksha Desk**. You play as a junior analyst protecting five everyday citizen personas—from a retired teacher to a first-time UPI user—against realistic SMS, chat, and email scams (in English and Roman-script Hinglish) mixed with legitimate look-alike alerts.
+**Phishing Ground** is an interactive scam-defense training game set at the **Cipher Desk**. You play as a junior analyst protecting five everyday citizen personas—from a retired teacher to a first-time UPI user—against realistic SMS, chat, and email scams (in English and Roman-script Hinglish) mixed with legitimate look-alike alerts.
 
 ### Key Gameplay & AI Features
 - **5 Citizen Levels:** (1) Fake KYC & Bank Alerts, (2) UPI Collect & OTP Traps, (3) Prize/Loan/Job-Task Scams, (4) Courier/Customs & Authority Scams, and (5) Mixed Boss Level.
@@ -37,7 +37,7 @@ flowchart LR
   end
 
   subgraph Browser["Static Hosted Game (Vite + Vanilla JS, Zero External CDNs)"]
-    UI["Suraksha Desk UI\n(5 Levels + Sampler + Mutator)"] --> FJ["src/ai/features.js\n(bit-identical FNV-1a 8192-d)"]
+    UI["Cipher Desk UI\n(5 Levels + Sampler + Mutator)"] --> FJ["src/ai/features.js\n(bit-identical FNV-1a 8192-d)"]
     FJ --> ORT["onnxruntime-web (Local WASM)\npublic/ort/*.wasm"]
     ONNX --> ORT
     ORT --> OCC["Batched Word-Occlusion\n(1 tensor call per Scan)"]

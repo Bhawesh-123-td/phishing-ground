@@ -81,7 +81,7 @@ export function renderLearnCard(level) {
   return `
     <div class="learn-card" aria-label="Safety learn card">
       <div class="learn-head">
-        <span class="level-tag">Suraksha Field Note</span>
+        <span class="level-tag">Cipher Field Note</span>
         <h3>📘 ${escapeHtml(card.title)}</h3>
       </div>
       <ul class="learn-list">${items}</ul>
@@ -137,7 +137,7 @@ export function renderSkillReportScreen({
 
   return `
     <section class="panel summary-card" aria-label="Final Skill Report">
-      <span class="level-tag">Suraksha Desk · Analyst Debrief</span>
+      <span class="level-tag">Cipher Desk · Analyst Debrief</span>
       <h2>🏅 Skill Report</h2>
       <p style="color:var(--muted);">
         Completed ${m.total} messages across your shift (peak Scammer AI mutation m = ${mutationIntensity.toFixed(2)}).

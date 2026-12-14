@@ -1,7 +1,7 @@
 /**
- * Pure inline SVG illustrations & animations for Suraksha Desk:
+ * Pure inline SVG illustrations & animations for Cipher Desk:
  * - Clean classic landing desk illustration
- * - 3-scene animated backstory cutscene (Arjun working at Suraksha Desk)
+ * - 3-scene animated backstory cutscene (Cris working at Cipher Desk)
  * - Live analyst-at-desk mood widget (working / scanning / happy / alert)
  * - Happy citizen celebration animation after solving a task or level
  *
@@ -19,7 +19,7 @@ function escapeHtml(str) {
 
 export function renderTitleDeskSvg() {
   return `
-    <svg class="scene-svg title-svg" viewBox="0 0 420 210" role="img" aria-label="Analyst working at the Suraksha Desk under a warm desk lamp">
+    <svg class="scene-svg title-svg" viewBox="0 0 420 210" role="img" aria-label="Analyst working at the Cipher Desk under a warm desk lamp">
       <defs>
         <radialGradient id="lampGlow" cx="24%" cy="22%" r="65%">
           <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.35" />
@@ -51,7 +51,7 @@ export function renderTitleDeskSvg() {
       <ellipse cx="90" cy="64" rx="10" ry="4" fill="#fef3c7" class="svg-pulse" />
       <rect x="42" y="152" width="28" height="6" rx="3" fill="#475569" />
 
-      <!-- Analyst Arjun at Desk -->
+      <!-- Analyst Cris at Desk -->
       <g class="svg-float">
         <!-- Shoulders & hoodie -->
         <path d="M132 158 C136 122 156 112 182 112 C208 112 228 122 232 158 Z" fill="#1d4ed8" />
@@ -80,12 +80,12 @@ export function renderTitleDeskSvg() {
       <rect x="263" y="148" width="14" height="10" fill="#475569" />
       <rect x="252" y="156" width="36" height="4" rx="2" fill="#64748b" />
 
-      <!-- Desk surface & Suraksha Desk nameplate -->
+      <!-- Desk surface & Cipher Desk nameplate -->
       <rect x="18" y="158" width="384" height="16" rx="6" fill="#2c2420" stroke="#5c4738" stroke-width="1.5" />
       <rect x="34" y="174" width="352" height="24" rx="4" fill="#171311" />
       <!-- Nameplate -->
       <rect x="136" y="161" width="148" height="22" rx="5" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5" />
-      <text x="210" y="176" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="800" letter-spacing="1.4">SURAKSHA DESK</text>
+      <text x="210" y="176" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="800" letter-spacing="1.4">CIPHER DESK</text>
 
       <!-- Coffee mug -->
       <rect x="92" y="140" width="16" height="18" rx="3" fill="#e2e8f0" />
@@ -102,7 +102,7 @@ export function renderIntroSceneSvg(step) {
 
   if (step === 1) {
     return `
-      <svg class="scene-svg" viewBox="0 0 420 210" role="img" aria-label="Scam alerts flooding into the Suraksha Desk">
+      <svg class="scene-svg" viewBox="0 0 420 210" role="img" aria-label="Scam alerts flooding into the Cipher Desk">
         <rect width="420" height="210" rx="16" fill="#0b1020" />
         <!-- Desk & worried analyst -->
         <g class="svg-float">
@@ -138,7 +138,7 @@ export function renderIntroSceneSvg(step) {
 
   // Step 2: AI Shield online + ready
   return `
-    <svg class="scene-svg" viewBox="0 0 420 210" role="img" aria-label="Arjun powering up the on-device AI defense shield at Suraksha Desk">
+    <svg class="scene-svg" viewBox="0 0 420 210" role="img" aria-label="Cris powering up the on-device AI defense shield at Cipher Desk">
       <rect width="420" height="210" rx="16" fill="#081322" />
       <circle cx="210" cy="94" r="64" fill="#0ea5e9" opacity="0.12" class="svg-pulse" />
       <circle cx="210" cy="94" r="46" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 5" />
@@ -177,14 +177,14 @@ export function renderDeskAnalystSvg(mood = 'working') {
           : 'ON DUTY';
 
   return `
-    <svg class="desk-mini-svg" viewBox="0 0 220 112" role="img" aria-label="Arjun working at the Suraksha Desk">
+    <svg class="desk-mini-svg" viewBox="0 0 220 112" role="img" aria-label="Cris working at the Cipher Desk">
       <rect width="220" height="112" rx="12" fill="#0a1324" stroke="${accent}" stroke-opacity="0.45" />
       <!-- Lamp glow -->
       <circle cx="34" cy="36" r="28" fill="#fbbf24" opacity="0.12" />
       <path d="M20 92 L20 46 L38 30" stroke="#64748b" stroke-width="3" fill="none" stroke-linecap="round" />
       <path d="M31 24 L48 33 L40 41 L26 32 Z" fill="#f59e0b" />
 
-      <!-- Arjun -->
+      <!-- Cris -->
       <g class="${mood === 'happy' ? 'svg-bounce' : 'svg-float'}">
         <path d="M52 94 C55 72 68 68 82 68 C96 68 109 72 112 94 Z" fill="#1d4ed8" />
         <circle cx="82" cy="54" r="15" fill="#e0a97d" />

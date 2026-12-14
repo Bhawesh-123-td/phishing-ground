@@ -59,7 +59,7 @@ The Vite `base` is `'./'` (relative), so the same build works at a domain root (
 
 Open the live URL in a desktop browser, press `F12`, open the **Network** tab, tick **Disable cache**, then reload.
 
-- [ ] Page renders the Suraksha Desk (not a blank page).
+- [ ] Page renders the Cipher Desk (not a blank page).
 - [ ] Top-right pill changes to **"⚡ ORT-Web WASM Ready · p50 … ms / p95 … ms"** (not "AI Unavailable").
 - [ ] Network shows these requests with status **200**, all from the **same domain** as the page:
   - [ ] `…/models/model_meta.json`

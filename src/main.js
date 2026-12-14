@@ -47,7 +47,7 @@ const PERSONA_AVATARS = ['👵🏽', '🧑🏽‍🎓', '👨🏽‍💼', '🛵
 const HAPPY_QUOTES = [
   'Thank you! You saved my hard-earned money!',
   'Phew! I almost fell for that trap—you are a lifesaver!',
-  'Good thing I checked with the Suraksha Desk first!',
+  'Good thing I checked with the Cipher Desk first!',
   'You spotted that instantly! My account is completely safe.',
 ];
 
@@ -514,7 +514,7 @@ function renderBlackScreen() {
     <div class="black-screen" id="black-entry" role="button" tabindex="0" aria-label="Click to start Phishing Ground">
       <div style="text-align:center;">
         <button type="button" id="black-start-btn" class="black-cta">CLICK TO START</button>
-        <p class="black-sub">Phishing Ground · Suraksha Desk</p>
+        <p class="black-sub">Phishing Ground · Cipher Desk</p>
       </div>
     </div>
   `;
@@ -849,13 +849,13 @@ function renderCharacterReactionDock() {
   }
 
   return `
-    <aside class="char-reaction-dock ${moodClass}" aria-label="Arjun reaction">
+    <aside class="char-reaction-dock ${moodClass}" aria-label="Cris reaction">
       <div class="char-portrait-wrap">
-        <img src="${charUrl}" alt="Arjun at the Suraksha Desk" class="char-portrait-img" />
+        <img src="${charUrl}" alt="Cris at the Cipher Desk" class="char-portrait-img" />
         <span class="char-status-chip">${moodText}</span>
       </div>
       <div style="min-width:0;flex:1;">
-        <span class="char-dock-name">Arjun · Suraksha Desk</span>
+        <span class="char-dock-name">Cris · Cipher Desk</span>
         <p class="char-dock-line">${escapeHtml(state.analystLine)}</p>
       </div>
     </aside>
@@ -1063,7 +1063,7 @@ function renderPauseModal() {
   return `
     <div class="modal-backdrop" id="pause-backdrop" role="dialog" aria-modal="true" aria-label="Shift paused">
       <div class="pause-modal">
-        <span class="level-tag">Suraksha Desk</span>
+        <span class="level-tag">Cipher Desk</span>
         <h2 style="margin:0.25rem 0 0.5rem;">⏸ Shift Paused</h2>
         <p style="color:var(--muted);font-size:0.88rem;margin:0 0 1rem;">
           The desk clock is paused.

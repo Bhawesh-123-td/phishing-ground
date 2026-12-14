@@ -1,5 +1,5 @@
 /**
- * Pure scoring and round-evaluation helpers for Suraksha Desk.
+ * Pure scoring and round-evaluation helpers for Cipher Desk.
  */
 
 export function streakMultiplier(streak) {

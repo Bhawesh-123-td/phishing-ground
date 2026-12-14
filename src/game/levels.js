@@ -33,7 +33,7 @@ export const LEVELS = [
   {
     id: 1,
     title: 'Fake KYC & Bank Alerts',
-    personaName: 'Meera Devi',
+    personaName: 'Elena Rao',
     personaRole: 'Retired School Teacher',
     personaBio: 'Receives frequent bank SMS alerts and pension updates; worried about account freezes.',
     startingSavings: 50000,
@@ -58,7 +58,7 @@ export const LEVELS = [
   {
     id: 2,
     title: 'UPI Collect & OTP Traps',
-    personaName: 'Aarav Verma',
+    personaName: 'Zayn Kapoor',
     personaRole: 'College Student',
     personaBio: 'Sells used textbooks online and splits hostel bills daily on UPI apps.',
     startingSavings: 15000,
@@ -83,7 +83,7 @@ export const LEVELS = [
   {
     id: 3,
     title: 'Prize, Loan & Job-Task Scams',
-    personaName: 'Ramesh Gupta',
+    personaName: 'Vikram Shah',
     personaRole: 'Neighborhood Shopkeeper',
     personaBio: 'Looking for working-capital credit and side income during slow afternoons.',
     startingSavings: 30000,
@@ -108,7 +108,7 @@ export const LEVELS = [
   {
     id: 4,
     title: 'Courier, Customs & Authority Scams',
-    personaName: 'Farhan Shaikh',
+    personaName: 'Rohan Das',
     personaRole: 'Gig Delivery Worker',
     personaBio: 'Handles dozens of parcel notifications daily and cannot afford SIM or utility disruptions.',
     startingSavings: 20000,
@@ -133,7 +133,7 @@ export const LEVELS = [
   {
     id: 5,
     title: 'Mixed Boss Level — All Scam Families',
-    personaName: 'Lakshmi Nair',
+    personaName: 'Maya Sen',
     personaRole: 'First-Time UPI User',
     personaBio: 'Recently started using digital banking and receives a mix of real alerts and adaptive scams.',
     startingSavings: 40000,
