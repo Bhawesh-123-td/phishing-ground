@@ -1,0 +1,19 @@
+# Dependencies & virtual environments
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Build outputs
+dist/
+.vite/
+
+# Local OS / editor artifacts
+.DS_Store
+Thumbs.db
+*.log
+
+# Temporary OpenVINO / model scratch artifacts (keep final exported ONNX & benchmarks)
+*.tmp
