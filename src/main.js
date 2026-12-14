@@ -12,12 +12,17 @@ import { mutateMessage, updateMutationIntensity } from './game/mutator.js';
 import {
   isMuted,
   playCorrect,
+  playKeyTap,
   playLampClick,
   playLevelClear,
+  playPaper,
+  playPhoneBuzz,
   playPing,
   playScan,
+  playStamp,
   playWrong,
   setMuted,
+  startAmbient,
 } from './game/sfx.js';
 import { OnDeviceScorer } from './ai/scorer.js';
 import { loadBenchmarksJson, renderUnderTheHoodPanel } from './ui/under_the_hood.js';
@@ -49,10 +54,16 @@ const HAPPY_QUOTES = [
 const scorer = new OnDeviceScorer();
 
 const state = {
-  screen: 'black', // 'black' | 'menu' | 'intro' | 'play' | 'level_end' | 'skill_report'
+  screen: 'black', // 'black' | 'intro' | 'play' | 'level_end' | 'skill_report'
   introStep: 0,
+  chosenStance: null, // 'instinct' | 'hybrid' | null
+  casePhase: 'arriving', // 'arriving' | 'inspecting' | 'resolved'
+  inspectedSender: false,
+  inspectedLinks: false,
+  showDossier: false,
   showSettings: false,
   paused: false,
+
   levelIndex: 0,
   score: 0,
   streak: 0,
@@ -64,6 +75,7 @@ const state = {
   lastHitShake: false,
   animateNewMsg: false,
   animateStamp: false,
+  analystLine: 'Click the glowing laptop or phone on the desk to open the incoming alert.',
 
   familyStats: createFamilyStats(),
   recentOutcomes: [],
@@ -117,14 +129,23 @@ function startTimer() {
   const level = LEVELS[state.levelIndex];
   state.secondsLeft = level.secondsPerMessage;
   state.timerExpired = false;
-  if (!state.timerEnabled || state.feedback || state.screen !== 'play') return;
+  if (
+    !state.timerEnabled ||
+    state.feedback ||
+    state.screen !== 'play' ||
+    state.casePhase !== 'inspecting'
+  ) {
+    return;
+  }
 
   timerHandle = window.setInterval(() => {
     if (
       state.feedback ||
       state.screen !== 'play' ||
+      state.casePhase !== 'inspecting' ||
       !state.timerEnabled ||
       state.showSettings ||
+      state.showDossier ||
       state.paused
     ) {
       return;
@@ -153,6 +174,46 @@ function updateTimerDom() {
   }
 }
 
+/**
+ * Pure local forensic analysis of the current message for Inspect Sender / Links.
+ */
+function analyzeMessageIndicators(msg, displayText) {
+  const urls =
+    displayText.match(/(?:https?:\/\/)?[a-z0-9.-]+\.example\.(?:invalid|test)(?:\/[^\s,;]*)?/gi) || [];
+  const phones = displayText.match(/(?:\+91-90000-\d{5}|1800-000-\d{4}|555-\d{4})/g) || [];
+  const asksSensitive = /\b(otp|pin|cvv|password|mpin|4-digit|6-digit|qr|collect)\b/i.test(displayText);
+  const asksMoney = /\b(rs\.?|rupees|₹|fee|deposit|transfer|pay|wire|send)\b/i.test(displayText);
+  const usesUrgency = /\b(urgent|immediately|today|midnight|minutes?|hours?|freeze|blocked|suspended|turant|abhi|jaldi)\b/i.test(
+    displayText,
+  );
+
+  let senderVerdict = 'Service header';
+  if (msg.channel === 'email') {
+    senderVerdict = msg.sender.includes('-help.') || msg.sender.includes('notice.')
+      ? 'External/unverified alert address — check domain carefully'
+      : 'Service notification header — still verify content & links';
+  } else if (msg.channel === 'whatsapp') {
+    senderVerdict = msg.sender.startsWith('+91-')
+      ? `Unsaved number (${msg.sender}) — verify caller independently`
+      : 'Saved Contact label — watch out for "new number" / impersonation claims';
+  } else {
+    senderVerdict = msg.sender.startsWith('+91-')
+      ? `Personal mobile sender (${msg.sender}) claiming institutional authority`
+      : `Shortcode header (${msg.sender}) — check whether message asks for OTP or sketchy links`;
+  }
+
+  return {
+    sender: msg.sender,
+    channelLabel: (CHANNEL_META[msg.channel] || CHANNEL_META.sms).label,
+    senderVerdict,
+    urls,
+    phones,
+    asksSensitive,
+    asksMoney,
+    usesUrgency,
+  };
+}
+
 function loadNextMessage(playSound = true) {
   const level = LEVELS[state.levelIndex];
   const picked = pickNextMessage({
@@ -169,34 +230,52 @@ function loadNextMessage(playSound = true) {
   });
   state.currentDisplayText = mutated.text;
   state.currentMutations = mutated.applied;
-  state.messageShownAt = performance.now();
+  state.casePhase = 'arriving';
+  state.inspectedSender = false;
+  state.inspectedLinks = false;
   state.samplerInfo = picked.distribution;
   state.selectedFlags = [];
   state.scanOutput = null;
   state.scanning = false;
   state.feedback = null;
   state.lastHitShake = false;
-  state.animateNewMsg = true;
+  state.animateNewMsg = false;
   state.animateStamp = false;
-  startTimer();
-  if (playSound) playPing();
+
+  const isEmail = picked.message.channel === 'email';
+  state.analystLine = isEmail
+    ? `New email arrived on the laptop for ${level.personaName}. Click the laptop to open it.`
+    : `Desk phone is buzzing with a new ${picked.message.channel === 'whatsapp' ? 'chat' : 'SMS'}. Click the phone to pick up.`;
+
+  stopTimer();
+  if (playSound) {
+    if (isEmail) playPing();
+    else playPhoneBuzz();
+  }
 }
 
-function enterMainMenu() {
-  stopCinematicLoop();
-  stopTimer();
-  state.paused = false;
-  state.showSettings = false;
-  state.screen = 'menu';
-  playLampClick();
+function openIncomingAlert() {
+  if (state.screen !== 'play' || state.casePhase !== 'arriving' || !state.currentMessage) return;
+  state.casePhase = 'inspecting';
+  state.animateNewMsg = true;
+  state.messageShownAt = performance.now();
+  state.analystLine =
+    state.chosenStance === 'instinct'
+      ? 'Check the sender and links closely—or click the blue mouse if you want an AI Scan.'
+      : 'Inspect the message details, or click the glowing blue mouse to run an on-device AI Scan.';
+  playKeyTap();
+  startTimer();
   render();
 }
 
-function startIntro() {
-  stopTimer();
+function beginFromBlackScreen() {
   stopCinematicLoop();
+  stopTimer();
+  playLampClick();
+  startAmbient();
   state.paused = false;
   state.showSettings = false;
+  state.showDossier = false;
   state.screen = 'intro';
   state.introStep = 0;
   render();
@@ -215,10 +294,17 @@ function advanceIntro() {
   }
 }
 
+function chooseIntroStance(stance) {
+  state.chosenStance = stance;
+  playKeyTap();
+  advanceIntro();
+}
+
 function startLevel(idx) {
   stopCinematicLoop();
   stopTimer();
   state.showSettings = false;
+  state.showDossier = false;
   state.paused = false;
   state.levelIndex = idx;
   const level = LEVELS[idx];
@@ -249,7 +335,8 @@ function resetShiftAndStart() {
 }
 
 function toggleFlag(flag) {
-  if (state.feedback || state.paused) return;
+  if (state.feedback || state.paused || state.casePhase !== 'inspecting') return;
+  playKeyTap();
   const idx = state.selectedFlags.indexOf(flag);
   if (idx >= 0) {
     state.selectedFlags.splice(idx, 1);
@@ -263,8 +350,12 @@ function toggleFlag(flag) {
 }
 
 function submitVerdict(choice) {
-  if (state.feedback || state.paused || !state.currentMessage) return;
+  if (state.feedback || state.paused || state.casePhase !== 'inspecting' || !state.currentMessage) {
+    return;
+  }
   stopTimer();
+  playStamp();
+
   const level = LEVELS[state.levelIndex];
   const result = evaluateAnswer({
     message: state.currentMessage,
@@ -280,13 +371,21 @@ function submitVerdict(choice) {
   state.streak = result.nextStreak;
   state.bestStreak = Math.max(state.bestStreak, state.streak);
   state.feedback = result;
+  state.casePhase = 'resolved';
   state.lastHitShake = !result.verdictCorrect;
   state.animateStamp = true;
 
   if (result.verdictCorrect) {
-    playCorrect();
+    window.setTimeout(() => playCorrect(), 70);
+    state.analystLine = state.currentMessage.is_scam
+      ? `Nice catch! Blocked that ${FAMILY_LABELS[state.currentMessage.family]} attempt before ${level.personaName} lost a rupee.`
+      : `Good verification—${level.personaName} needed that real update without a false alarm.`;
   } else {
-    playWrong();
+    window.setTimeout(() => playWrong(), 70);
+    state.analystLine =
+      result.outcome === 'missed_scam'
+        ? `That one slipped through—${level.personaName} lost ${formatRupees(level.scamPenalty)}. Watch the red flags closely!`
+        : `False alarm! Flagging real messages causes alert fatigue—look for "never share OTP" cues.`;
   }
 
   if (state.currentMessage.is_scam) {
@@ -336,7 +435,15 @@ async function runCoPilotScan() {
   }
   if (state.modelStatus === 'error') return;
 
+  if (state.casePhase === 'arriving') {
+    state.casePhase = 'inspecting';
+    state.animateNewMsg = true;
+    state.messageShownAt = performance.now();
+    startTimer();
+  }
+
   state.scanning = true;
+  state.analystLine = 'Running on-device word-occlusion scan right on our workstation...';
   playScan();
   render();
   try {
@@ -348,6 +455,11 @@ async function runCoPilotScan() {
     state.scansLeft -= 1;
     state.scanOutput = out;
     state.latencyStats = out.stats;
+    const pct = Math.round(out.scamRisk * 100);
+    state.analystLine =
+      pct >= 60
+        ? `AI flags ${pct}% risk (${out.latencyMs.toFixed(1)} ms). Check the highlighted trigger words.`
+        : `AI sees ${pct}% risk—remember high mutation can fool it, so verify the message yourself!`;
   } catch (err) {
     if (scorer.engine === 'openvino') {
       scorer.localServer.available = false;
@@ -408,49 +520,7 @@ function renderBlackScreen() {
   `;
 }
 
-function renderDeskMainMenu() {
-  const deskUrl = resolveAssetUrl('assets/desk-workspace.jpg');
-  const privacyLabel =
-    scorer.engine === 'openvino'
-      ? '🔒 ON-DEVICE AI · LOCAL INTEL OPENVINO CPU'
-      : '🔒 ON-DEVICE AI · LOCAL BROWSER WASM';
-
-  return `
-    <main class="desk-menu-stage" id="desk-menu" aria-label="Suraksha Desk main menu">
-      <div class="desk-bg-layer" id="desk-parallax" style="background-image:url('${deskUrl}')"></div>
-      <div class="desk-atmosphere" aria-hidden="true"></div>
-
-      <div class="desk-menu-layer">
-        <div class="desk-title-plaque">
-          <h1>Phishing Ground</h1>
-          <p>Suraksha Desk</p>
-        </div>
-
-        <button type="button" id="menu-settings-btn" class="desk-hotspot hotspot-settings" aria-label="Open settings and hardware benchmarks">
-          ⚙ Settings
-        </button>
-
-        <button type="button" id="menu-start-btn" class="desk-hotspot hotspot-start" aria-label="Start game">
-          ▶ Start Game
-        </button>
-
-        <button
-          type="button"
-          id="menu-sound-btn"
-          class="desk-hotspot hotspot-sound"
-          aria-pressed="${state.soundMuted ? 'false' : 'true'}"
-          aria-label="Toggle sound"
-        >
-          ${state.soundMuted ? '🔇 Sound: Off' : '🔊 Sound: On'}
-        </button>
-
-        <div class="desk-privacy-tag">${privacyLabel}</div>
-      </div>
-    </main>
-  `;
-}
-
-function renderDeskHud() {
+function renderSlimTopbar() {
   const level = LEVELS[state.levelIndex];
   const pct = Math.max(0, Math.round((state.savings / level.startingSavings) * 100));
   const mult = streakMultiplier(state.streak);
@@ -467,7 +537,7 @@ function renderDeskHud() {
   }).join('');
 
   return `
-    <header class="desk-hud" aria-label="Workspace HUD">
+    <header class="desk-topbar-slim" aria-label="Shift status bar">
       <div class="hud-group">
         <span class="hud-badge">
           <span aria-hidden="true">${avatar}</span>
@@ -481,92 +551,103 @@ function renderDeskHud() {
         </span>
         <span class="hud-badge">Score: ${state.score.toLocaleString()}</span>
         <span class="hud-badge" style="color:${state.streak >= 2 ? 'var(--warn)' : 'var(--text)'}">
-          ${state.streak} 🔥 (${mult.toFixed(2)}x)
+          ${state.streak}🔥 (${mult.toFixed(2)}x)
         </span>
       </div>
 
       <div class="hud-group">
-        <div class="hud-pips" aria-label="Round progress">${pips}</div>
+        <div class="hud-pips" aria-label="Case progress">${pips}</div>
         <div class="hud-actions">
-          <button type="button" id="pause-btn" class="btn-chip" title="Pause (P)">⏸</button>
           <button type="button" id="hud-sound-btn" class="btn-chip" title="Toggle sound">
             ${state.soundMuted ? '🔇' : '🔊'}
           </button>
-          <button type="button" id="open-settings-btn" class="btn-chip" title="Settings & Under the Hood">
-            ⚙ Settings
-          </button>
+          <button type="button" id="pause-btn" class="btn-chip" title="Pause (P)">⏸ Pause</button>
         </div>
       </div>
     </header>
   `;
 }
 
-function renderScanPanel() {
-  if (!state.scanOutput) {
-    const latText =
-      state.latencyStats.count > 0
-        ? `Ready (${scorer.engine === 'openvino' ? 'OpenVINO' : 'WASM'} p50: ${state.latencyStats.p50Ms.toFixed(2)} ms)`
-        : scorer.engine === 'openvino'
-          ? 'Local Intel OpenVINO CPU ready'
-          : 'Local Browser WASM ready';
-    return `<p class="latency-text" style="margin:0.55rem 0 0;text-align:center;">${latText}</p>`;
-  }
+function renderDeskHotspots() {
+  const level = LEVELS[state.levelIndex];
+  const msg = state.currentMessage;
+  if (!msg) return '';
 
-  const out = state.scanOutput;
-  const riskPct = Math.round(out.scamRisk * 100);
-  const riskClass = riskPct >= 65 ? 'risk-high' : riskPct >= 40 ? 'risk-mid' : 'risk-low';
-  const riskIcon = riskPct >= 65 ? '🚨' : riskPct >= 40 ? '⚠️' : '🛡️';
-  const predLabel = FAMILY_LABELS[out.predictedClass] || out.predictedClass;
-  const engineTag = out.engineUsed === 'openvino' ? 'Local OpenVINO CPU' : 'Browser WASM';
-
-  const scamPills = out.topScamWords
-    .map(
-      (w) =>
-        `<span class="word-pill scam">▲ "${escapeHtml(w.token)}" (+${Math.round(w.delta * 100)}%)</span>`,
-    )
-    .join('');
-
-  const safePills = out.topSafeWords
-    .map(
-      (w) =>
-        `<span class="word-pill safe">▼ "${escapeHtml(w.token)}" (${Math.round(w.delta * 100)}%)</span>`,
-    )
-    .join('');
+  const isArriving = state.casePhase === 'arriving';
+  const isEmail = msg.channel === 'email';
+  const laptopAlert = isArriving && isEmail;
+  const phoneAlert = isArriving && !isEmail;
+  const scanDisabled =
+    state.scanning || state.scansLeft <= 0 || Boolean(state.feedback) || state.modelStatus === 'error';
 
   return `
-    <div class="scan-result" aria-live="polite">
-      <div class="scan-head">
-        <span class="risk-badge ${riskClass}">${riskIcon} ${riskPct}% Risk · ${escapeHtml(predLabel)}</span>
-        <span class="latency-text">${out.latencyMs.toFixed(2)} ms · ${engineTag}</span>
-      </div>
-      <div class="word-pills">
-        ${scamPills || '<span class="word-pill">No strong scam tokens</span>'}
-        ${safePills}
-      </div>
-      <p style="margin:0.45rem 0 0;font-size:0.73rem;color:var(--muted);">
-        Batched ${out.batchSize} word-occlusion variants on-device. High mutation can fool AI—verify yourself.
-      </p>
+    <div class="desk-objects-mobile-bar">
+      <button type="button" id="obj-lamp-btn" class="desk-object obj-lamp" title="Desk Lamp — Settings & Intel Benchmarks">
+        💡 Desk Lamp · Settings
+      </button>
+
+      <button
+        type="button"
+        id="obj-laptop-btn"
+        class="desk-object obj-laptop ${laptopAlert ? 'obj-alert' : state.casePhase === 'inspecting' && isEmail ? 'obj-active' : ''}"
+        title="Workstation Laptop — Receive & inspect emails"
+      >
+        ${laptopAlert ? '💻 New Email! Open' : '💻 Laptop Terminal'}
+      </button>
+
+      <button
+        type="button"
+        id="obj-phone-btn"
+        class="desk-object obj-phone ${phoneAlert ? 'obj-alert' : state.casePhase === 'inspecting' && !isEmail ? 'obj-active' : ''}"
+        title="Desk Phone — Receive SMS & Chat alerts"
+      >
+        ${phoneAlert ? `📱 Incoming ${msg.channel === 'whatsapp' ? 'Chat' : 'SMS'}!` : '📱 Desk Phone'}
+      </button>
+
+      <button
+        type="button"
+        id="obj-mouse-btn"
+        class="desk-object obj-mouse ${state.scanning ? 'obj-active' : ''}"
+        ${scanDisabled ? 'disabled' : ''}
+        title="Click blue mouse (or press A) to run on-device AI Co-pilot Scan"
+      >
+        🖱️ AI Scan [A] (${state.scansLeft})
+      </button>
+
+      <button type="button" id="obj-dossier-btn" class="desk-object obj-dossier" title="Open citizen dossier & safety guide">
+        📁 Case File · ${escapeHtml(level.personaName.split(' ')[0])}
+      </button>
     </div>
   `;
 }
 
-function renderGameplayInWorkspace() {
+function renderArrivingCue() {
+  if (state.casePhase !== 'arriving' || !state.currentMessage) return '';
   const level = LEVELS[state.levelIndex];
   const msg = state.currentMessage;
-  if (!msg) return '';
+  const isEmail = msg.channel === 'email';
+  const deviceLabel = isEmail ? '💻 Laptop' : '📱 Desk Phone';
+  const msgLabel = isEmail ? 'email' : msg.channel === 'whatsapp' ? 'chat message' : 'SMS alert';
+
+  return `
+    <div class="arriving-cue" role="status" aria-live="polite">
+      <span class="level-tag">Alert ${state.messageIndex + 1} of ${level.roundSize} Incoming</span>
+      <h3>${deviceLabel} Receiving ${escapeHtml(msgLabel)}</h3>
+      <p>Click the glowing <strong>${deviceLabel}</strong> on the desk (or press <code>Enter</code>) to open & investigate it.</p>
+      <button type="button" id="open-alert-btn" class="btn-primary" style="margin-top:0;">
+        Open ${deviceLabel} →
+      </button>
+    </div>
+  `;
+}
+
+function renderInspectorWindow() {
+  if (state.casePhase === 'arriving' || !state.currentMessage) return '';
+  const level = LEVELS[state.levelIndex];
+  const msg = state.currentMessage;
   const ch = CHANNEL_META[msg.channel] || CHANNEL_META.sms;
   const locked = Boolean(state.feedback);
-  const charUrl = resolveAssetUrl('assets/character-analyst.jpg');
-
-  let moodClass = '';
-  let moodText = 'FOCUSED';
-  if (state.scanning) {
-    moodClass = 'mood-scanning';
-    moodText = 'SCANNING';
-  } else if (state.feedback) {
-    moodClass = state.feedback.verdictCorrect ? 'mood-happy' : 'mood-alert';
-    moodText = state.feedback.verdictCorrect ? 'SECURED!' : 'BREACH!';
-  }
+  const indicators = analyzeMessageIndicators(msg, state.currentDisplayText);
 
   const timerTrack = state.timerEnabled
     ? `<div class="terminal-timer-track" aria-hidden="true">
@@ -590,11 +671,28 @@ function renderGameplayInWorkspace() {
     `;
   }).join('');
 
-  const scanDisabled =
-    locked || state.scanning || state.scansLeft <= 0 || state.modelStatus === 'error';
-  const scanLabel = state.scanning
-    ? 'Scanning...'
-    : `🔍 AI Co-pilot Scan (${state.scansLeft} left)`;
+  let forensicHtml = '';
+  if (state.inspectedSender || state.inspectedLinks) {
+    const senderBlock = state.inspectedSender
+      ? `<p><strong>Sender Check (${escapeHtml(indicators.channelLabel)}):</strong> <code>${escapeHtml(indicators.sender)}</code> — ${escapeHtml(indicators.senderVerdict)}</p>`
+      : '';
+    const linkList = indicators.urls.length
+      ? indicators.urls.map((u) => `<code>${escapeHtml(u)}</code>`).join(', ')
+      : 'None';
+    const phoneList = indicators.phones.length
+      ? indicators.phones.map((p) => `<code>${escapeHtml(p)}</code>`).join(', ')
+      : 'None';
+    const triggers = [
+      indicators.asksSensitive ? 'Asks OTP/PIN/QR' : null,
+      indicators.asksMoney ? 'Requests money/fee' : null,
+      indicators.usesUrgency ? 'Urgent deadline/threat' : null,
+    ].filter(Boolean);
+    const linksBlock = state.inspectedLinks
+      ? `<p><strong>Links:</strong> ${linkList} · <strong>Numbers:</strong> ${phoneList} · <strong>Triggers:</strong> ${escapeHtml(triggers.join(', ') || 'None detected')}</p>`
+      : '';
+
+    forensicHtml = `<div class="forensic-drawer">${senderBlock}${linksBlock}</div>`;
+  }
 
   let stampHtml = '';
   let feedbackHtml = '';
@@ -606,8 +704,8 @@ function renderGameplayInWorkspace() {
     const stampText =
       fb.outcome === 'correct'
         ? msg.is_scam
-          ? '🛡️ SCAM BLOCKED'
-          : '✅ VERIFIED SAFE'
+          ? '🛡️ SCAM FLAGGED'
+          : '✅ APPROVED SAFE'
         : fb.outcome === 'missed_scam'
           ? `💸 SCAMMED ${formatRupees(fb.savingsDelta)}`
           : '⚠️ FALSE ALARM';
@@ -627,94 +725,189 @@ function renderGameplayInWorkspace() {
         </div>
         <p>${escapeHtml(fb.subtext)}</p>
         <p>
-          <strong>Type:</strong> ${escapeHtml(FAMILY_LABELS[msg.family] || msg.family)} ·
+          <strong>Class:</strong> ${escapeHtml(FAMILY_LABELS[msg.family] || msg.family)} ·
           <strong>Flags:</strong> ${escapeHtml(truthFlags)}
         </p>
         <p style="color:var(--muted);">${escapeHtml(msg.reason)}</p>
         <button type="button" id="next-msg-btn" class="btn-primary">
-          ${isLast ? 'Complete Case →' : 'Next Message →'} <span class="key-hint">Enter</span>
+          ${isLast ? 'Finish Case →' : 'Next Alert →'} <span class="key-hint">Enter</span>
         </button>
       </div>
     `;
   }
 
   return `
-    <div class="desk-play-grid">
-      <section class="glass-panel msg-terminal ${state.scanning ? 'scanning' : ''} ${state.animateNewMsg ? 'animate-in' : ''}" aria-label="Incoming message on desk">
-        ${timerTrack}
-        ${
-          state.modelStatus === 'error'
-            ? `<div class="alert-banner" role="alert">
-                <div class="uth-row-between">
-                  <span><strong>AI Co-pilot unavailable:</strong> ${escapeHtml(state.modelError || 'Local model failed to load.')} Manual play still works.</span>
-                  <button type="button" id="retry-ai-btn" class="btn-chip">↻ Retry</button>
-                </div>
-              </div>`
-            : ''
-        }
-
-        <div class="msg-head-row">
-          <div style="display:flex;align-items:center;gap:0.5rem;">
-            <span class="channel-badge">${ch.icon} ${ch.label}</span>
-            <span class="sender-id">${escapeHtml(msg.sender)}</span>
-          </div>
-          <span class="latency-text">
-            Alert ${state.messageIndex + 1}/${level.roundSize}${state.timerEnabled ? ` · <span id="timer-label">${state.timerExpired ? '0s' : `${state.secondsLeft}s`}</span>` : ''}
-          </span>
-        </div>
-
-        ${stampHtml}
-
-        <div class="msg-bubble">
-          <p class="msg-body">${renderHighlightedBody(state.currentDisplayText, state.scanOutput)}</p>
-        </div>
-
-        <div class="flags-section">
-          <p class="flags-title">Optional bonus — tag up to 2 red flags (keys 1–6):</p>
-          <div class="flags-grid">${flagButtons}</div>
-        </div>
-
-        <div class="verdict-row">
-          <button type="button" id="btn-safe" class="btn-verdict btn-safe" ${locked ? 'disabled' : ''}>
-            ✓ SAFE <span class="key-hint">S</span>
-          </button>
-          <button type="button" id="btn-scam" class="btn-verdict btn-scam" ${locked ? 'disabled' : ''}>
-            ⚠ SCAM <span class="key-hint">F</span>
-          </button>
-        </div>
-
-        ${feedbackHtml}
-      </section>
-
-      <aside class="analyst-rail" aria-label="Analyst comms and AI Co-pilot">
-        <div class="glass-panel char-comms-card ${moodClass}">
-          <div class="char-portrait-wrap">
-            <img src="${charUrl}" alt="Suraksha Desk analyst" class="char-portrait-img" />
-            <span class="char-status-chip">${moodText}</span>
-          </div>
-          <div style="flex:1;min-width:0;">
-            <span class="level-tag">Suraksha Analyst</span>
-            <h2 class="persona-name">Protecting ${escapeHtml(level.personaName)}</h2>
-            <p class="persona-role">${escapeHtml(level.personaRole)}</p>
-            <div style="margin-top:0.5rem;">
-              <div class="meter-label">
-                <span>Scammer Adaptation</span>
-                <span>m = ${state.mutationIntensity.toFixed(2)}</span>
+    <section class="desk-inspector ${state.scanning ? 'scanning' : ''} ${state.animateNewMsg ? 'animate-in' : ''}" aria-label="Active message on workstation">
+      ${timerTrack}
+      ${
+        state.modelStatus === 'error'
+          ? `<div class="alert-banner" role="alert">
+              <div class="uth-row-between">
+                <span><strong>AI Scanner unavailable:</strong> ${escapeHtml(state.modelError || 'Local model failed to load.')} Manual investigation works normally.</span>
+                <button type="button" id="retry-ai-btn" class="btn-chip">↻ Retry</button>
               </div>
-              <div class="meter-track" aria-hidden="true">
-                <div class="meter-fill ${state.mutationIntensity >= 0.5 ? 'low' : ''}" style="width:${Math.round(state.mutationIntensity * 100)}%"></div>
-              </div>
-            </div>
+            </div>`
+          : ''
+      }
+
+      <div class="msg-head-row">
+        <div style="display:flex;align-items:center;gap:0.45rem;">
+          <span class="channel-badge">${ch.icon} ${ch.label}</span>
+          <span class="sender-id">${escapeHtml(msg.sender)}</span>
+        </div>
+        <span class="latency-text">
+          Alert ${state.messageIndex + 1}/${level.roundSize}${state.timerEnabled ? ` · <span id="timer-label">${state.timerExpired ? '0s' : `${state.secondsLeft}s`}</span>` : ''}
+        </span>
+      </div>
+
+      ${stampHtml}
+
+      <div class="msg-bubble">
+        <p class="msg-body">${renderHighlightedBody(state.currentDisplayText, state.scanOutput)}</p>
+      </div>
+
+      <div class="investigate-row">
+        <button type="button" id="inspect-sender-btn" class="btn-investigate ${state.inspectedSender ? 'active' : ''}">
+          🔎 Inspect Sender
+        </button>
+        <button type="button" id="inspect-links-btn" class="btn-investigate ${state.inspectedLinks ? 'active' : ''}">
+          🔗 Inspect Links & Triggers
+        </button>
+      </div>
+
+      ${forensicHtml}
+
+      <div class="flags-section">
+        <p class="flags-title">Tag up to 2 red flags (keys 1–6):</p>
+        <div class="flags-grid">${flagButtons}</div>
+      </div>
+
+      <div class="verdict-row">
+        <button type="button" id="btn-safe" class="btn-verdict btn-safe" ${locked ? 'disabled' : ''}>
+          ✓ Approve Safe <span class="key-hint">S</span>
+        </button>
+        <button type="button" id="btn-scam" class="btn-verdict btn-scam" ${locked ? 'disabled' : ''}>
+          ⚠ Flag Scam <span class="key-hint">F</span>
+        </button>
+      </div>
+
+      ${feedbackHtml}
+    </section>
+  `;
+}
+
+function renderAiHoloReadout() {
+  if (!state.scanOutput) return '';
+  const out = state.scanOutput;
+  const riskPct = Math.round(out.scamRisk * 100);
+  const riskClass = riskPct >= 65 ? 'risk-high' : riskPct >= 40 ? 'risk-mid' : 'risk-low';
+  const riskIcon = riskPct >= 65 ? '🚨' : riskPct >= 40 ? '⚠️' : '🛡️';
+  const predLabel = FAMILY_LABELS[out.predictedClass] || out.predictedClass;
+  const engineTag = out.engineUsed === 'openvino' ? 'Local OpenVINO CPU' : 'Browser WASM';
+
+  const scamPills = out.topScamWords
+    .map(
+      (w) =>
+        `<span class="word-pill scam">▲ "${escapeHtml(w.token)}" (+${Math.round(w.delta * 100)}%)</span>`,
+    )
+    .join('');
+
+  const safePills = out.topSafeWords
+    .map(
+      (w) =>
+        `<span class="word-pill safe">▼ "${escapeHtml(w.token)}" (${Math.round(w.delta * 100)}%)</span>`,
+    )
+    .join('');
+
+  return `
+    <aside class="ai-holo-card" aria-live="polite" aria-label="On-device AI scan readout">
+      <div class="scan-head">
+        <span class="risk-badge ${riskClass}">${riskIcon} ${riskPct}% Risk · ${escapeHtml(predLabel)}</span>
+        <span class="latency-text">${out.latencyMs.toFixed(2)} ms · ${engineTag}</span>
+      </div>
+      <div class="word-pills">
+        ${scamPills || '<span class="word-pill">No strong scam tokens</span>'}
+        ${safePills}
+      </div>
+      <p style="margin:0.4rem 0 0;font-size:0.71rem;color:var(--muted);">
+        Batched ${out.batchSize} word-occlusion variants on-device. Verify manually at high mutation.
+      </p>
+    </aside>
+  `;
+}
+
+function renderCharacterReactionDock() {
+  const charUrl = resolveAssetUrl('assets/character-analyst.jpg');
+  let moodClass = 'mood-focused';
+  let moodText = 'ON DUTY';
+  if (state.scanning) {
+    moodClass = 'mood-scanning';
+    moodText = 'SCANNING';
+  } else if (state.feedback) {
+    moodClass = state.feedback.verdictCorrect ? 'mood-happy' : 'mood-alert';
+    moodText = state.feedback.verdictCorrect ? 'HAPPY!' : 'ALERT!';
+  }
+
+  return `
+    <aside class="char-reaction-dock ${moodClass}" aria-label="Arjun reaction">
+      <div class="char-portrait-wrap">
+        <img src="${charUrl}" alt="Arjun at the Suraksha Desk" class="char-portrait-img" />
+        <span class="char-status-chip">${moodText}</span>
+      </div>
+      <div style="min-width:0;flex:1;">
+        <span class="char-dock-name">Arjun · Suraksha Desk</span>
+        <p class="char-dock-line">${escapeHtml(state.analystLine)}</p>
+      </div>
+    </aside>
+  `;
+}
+
+function renderDossierModal() {
+  if (!state.showDossier) return '';
+  const level = LEVELS[state.levelIndex];
+  const avatar = PERSONA_AVATARS[state.levelIndex] || '🛡️';
+  const pct = Math.max(0, Math.round((state.savings / level.startingSavings) * 100));
+
+  return `
+    <div class="modal-backdrop" id="dossier-backdrop" role="dialog" aria-modal="true" aria-label="Citizen case dossier">
+      <div class="dossier-modal">
+        <div class="uth-row-between">
+          <div>
+            <span class="level-tag">Case File 0${level.id} / 0${LEVELS.length}</span>
+            <h2 style="margin:0.15rem 0 0;font-size:1.15rem;">${avatar} ${escapeHtml(level.personaName)} — ${escapeHtml(level.personaRole)}</h2>
+          </div>
+          <button type="button" id="close-dossier-btn" class="btn-chip">✕ Close</button>
+        </div>
+
+        <p style="font-size:0.86rem;color:var(--muted);margin:0.65rem 0;">${escapeHtml(level.personaBio)}</p>
+
+        <div class="settings-card" style="margin-bottom:0.75rem;">
+          <div class="meter-label">
+            <span>Protected Savings</span>
+            <span>${formatRupees(state.savings)} / ${formatRupees(level.startingSavings)} (${pct}%)</span>
+          </div>
+          <div class="meter-track" aria-hidden="true">
+            <div class="meter-fill ${pct <= 35 ? 'low' : ''}" style="width:${pct}%"></div>
+          </div>
+          <div class="meter-label" style="margin-top:0.65rem;">
+            <span>Scammer AI Adaptation</span>
+            <span>m = ${state.mutationIntensity.toFixed(2)}</span>
+          </div>
+          <div class="meter-track" aria-hidden="true">
+            <div class="meter-fill ${state.mutationIntensity >= 0.5 ? 'low' : ''}" style="width:${Math.round(state.mutationIntensity * 100)}%"></div>
           </div>
         </div>
 
-        <div class="glass-panel">
-          <button type="button" id="scan-btn" class="btn-scan" ${scanDisabled ? 'disabled' : ''}>
-            ${scanLabel} <span class="key-hint">A</span>
-          </button>
-          ${renderScanPanel()}
+        <div class="learn-card" style="margin-top:0;">
+          <div class="learn-head">
+            <span class="level-tag">Field Rules</span>
+            <h3>${escapeHtml(level.learnCard.title)}</h3>
+          </div>
+          <ul class="learn-list">
+            ${level.learnCard.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}
+          </ul>
         </div>
-      </aside>
+      </div>
     </div>
   `;
 }
@@ -738,7 +931,7 @@ function renderLevelEndOverlay() {
     : '';
 
   return `
-    <section class="glass-panel summary-overlay" aria-label="Case results">
+    <section class="summary-overlay" aria-label="Case results">
       <span class="level-tag">Case 0${level.id} Complete</span>
       <h2 style="margin:0.2rem 0 0.4rem;">${survived ? `🎉 ${escapeHtml(level.personaName)} Protected!` : `💸 ${escapeHtml(level.personaName)}'s Savings Hit ₹0`}</h2>
       ${celebrationHtml}
@@ -770,12 +963,12 @@ function renderLevelEndOverlay() {
             ? `<button type="button" id="next-level-btn" class="btn-primary">Next Case: Level ${level.id + 1} →</button>`
             : `<button type="button" id="view-report-btn" class="btn-primary">View Final Skill Report →</button>`
         }
-        <button type="button" id="replay-level-btn" class="btn-chip" style="padding:0.65rem 1rem;font-size:0.88rem;">
+        <button type="button" id="replay-level-btn" class="btn-chip" style="padding:0.65rem 1rem;font-size:0.86rem;">
           Replay Case 0${level.id}
         </button>
         ${
           hasNext
-            ? `<button type="button" id="view-report-btn" class="btn-chip" style="padding:0.65rem 1rem;font-size:0.88rem;">Skill Report</button>`
+            ? `<button type="button" id="view-report-btn" class="btn-chip" style="padding:0.65rem 1rem;font-size:0.86rem;">Skill Report</button>`
             : ''
         }
       </div>
@@ -795,9 +988,9 @@ function renderSkillReportOverlay() {
         benchmarks: state.benchmarks,
         benchmarksError: state.benchmarksError,
       })}
-      <div style="margin-top:0.75rem;text-align:center;">
-        <button type="button" id="back-to-menu-btn" class="btn-chip" style="padding:0.65rem 1.1rem;">
-          ← Return to Desk Menu
+      <div style="margin-top:0.85rem;text-align:center;">
+        <button type="button" id="back-to-desk-btn" class="btn-chip" style="padding:0.65rem 1.1rem;">
+          ← Back to Desk (Case 01)
         </button>
       </div>
     </div>
@@ -822,31 +1015,31 @@ function renderSettingsModal() {
   });
 
   return `
-    <div class="modal-backdrop" id="settings-backdrop" role="dialog" aria-modal="true" aria-label="Game settings and under the hood">
+    <div class="modal-backdrop" id="settings-backdrop" role="dialog" aria-modal="true" aria-label="Desk lamp settings and under the hood">
       <div class="settings-modal">
         <div class="uth-row-between">
           <div>
-            <span class="level-tag">Suraksha Desk Console</span>
-            <h2 style="margin:0.15rem 0 0;font-size:1.2rem;">⚙ Settings & Under the Hood</h2>
+            <span class="level-tag">💡 Desk Lamp Controls</span>
+            <h2 style="margin:0.15rem 0 0;font-size:1.15rem;">⚙ Settings & Under the Hood</h2>
           </div>
           <button type="button" id="close-settings-btn" class="btn-chip">✕ Close (Esc)</button>
         </div>
 
         <div class="settings-grid">
           <div class="settings-card">
-            <h4>Gameplay Options</h4>
+            <h4>Audio & Timer</h4>
             <label class="toggle-label" style="margin-bottom:0.55rem;">
-              <span>🔊 Sound Effects</span>
+              <span>🔊 Ambient & SFX Audio</span>
               <input type="checkbox" id="sfx-toggle" ${!state.soundMuted ? 'checked' : ''} />
             </label>
             <label class="toggle-label">
-              <span>⏱ Per-Message Timer</span>
+              <span>⏱ Per-Alert Timer</span>
               <input type="checkbox" id="timer-toggle" ${state.timerEnabled ? 'checked' : ''} />
             </label>
           </div>
 
           <div class="settings-card">
-            <h4>Jump to Citizen Case</h4>
+            <h4>Switch Citizen Case</h4>
             <div class="level-tabs">${levelButtons}</div>
             <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.65rem;">
               ${
@@ -854,7 +1047,7 @@ function renderSettingsModal() {
                   ? `<button type="button" id="settings-report-btn" class="btn-chip">🏅 Skill Report</button>`
                   : ''
               }
-              <button type="button" id="settings-menu-btn" class="btn-chip">🖥 Desk Menu</button>
+              <button type="button" id="settings-intro-btn" class="btn-chip">🎬 Replay Story Intro</button>
             </div>
           </div>
         </div>
@@ -866,88 +1059,116 @@ function renderSettingsModal() {
 }
 
 function renderPauseModal() {
-  if (!state.paused || state.screen !== 'play' || state.showSettings) return '';
+  if (!state.paused || state.screen !== 'play' || state.showSettings || state.showDossier) return '';
   return `
-    <div class="modal-backdrop" id="pause-backdrop" role="dialog" aria-modal="true" aria-label="Game paused">
+    <div class="modal-backdrop" id="pause-backdrop" role="dialog" aria-modal="true" aria-label="Shift paused">
       <div class="pause-modal">
         <span class="level-tag">Suraksha Desk</span>
         <h2 style="margin:0.25rem 0 0.5rem;">⏸ Shift Paused</h2>
-        <p style="color:var(--muted);font-size:0.9rem;margin:0 0 1rem;">
-          Timer paused while you inspect the workspace.
+        <p style="color:var(--muted);font-size:0.88rem;margin:0 0 1rem;">
+          The desk clock is paused.
         </p>
         <div style="display:flex;flex-direction:column;gap:0.55rem;">
           <button type="button" id="resume-btn" class="btn-primary" style="justify-content:center;margin-top:0;">▶ Resume Shift</button>
-          <button type="button" id="pause-restart-btn" class="btn-chip" style="padding:0.65rem;">↻ Restart Case 0${LEVELS[state.levelIndex].id}</button>
-          <button type="button" id="pause-menu-btn" class="btn-chip" style="padding:0.65rem;">🖥 Return to Desk Menu</button>
+          <button type="button" id="pause-settings-btn" class="btn-chip" style="padding:0.62rem;">⚙ Settings & Intel Benchmarks</button>
+          <button type="button" id="pause-restart-btn" class="btn-chip" style="padding:0.62rem;">↻ Restart Case 0${LEVELS[state.levelIndex].id}</button>
+          <button type="button" id="pause-intro-btn" class="btn-chip" style="padding:0.62rem;">🎬 Replay Story Intro</button>
         </div>
       </div>
     </div>
   `;
 }
 
-function bindMenuParallax() {
-  const menu = document.getElementById('desk-menu');
-  const layer = document.getElementById('desk-parallax');
-  if (!menu || !layer) return;
-  menu.addEventListener('pointermove', (e) => {
-    const px = (e.clientX / window.innerWidth - 0.5) * 2;
-    const py = (e.clientY / window.innerHeight - 0.5) * 2;
-    layer.style.setProperty('--px', px.toFixed(3));
-    layer.style.setProperty('--py', py.toFixed(3));
-  });
-}
-
 function bindEvents() {
-  // Black screen
-  document.getElementById('black-entry')?.addEventListener('click', enterMainMenu);
+  // Black screen -> immediate cinematic intro
+  document.getElementById('black-entry')?.addEventListener('click', beginFromBlackScreen);
 
-  // Desk Main Menu
-  bindMenuParallax();
-  document.getElementById('menu-start-btn')?.addEventListener('click', startIntro);
-  document.getElementById('menu-settings-btn')?.addEventListener('click', () => {
-    state.showSettings = true;
-    render();
+  // Telltale Cinematic Intro
+  document.querySelectorAll('[data-stance]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      chooseIntroStance(btn.getAttribute('data-stance'));
+    });
   });
-  document.getElementById('menu-sound-btn')?.addEventListener('click', () => {
-    state.soundMuted = !state.soundMuted;
-    setMuted(state.soundMuted);
-    if (!state.soundMuted) playPing();
-    render();
-  });
-
-  // Cinematic Intro
   document.getElementById('cine-next-btn')?.addEventListener('click', advanceIntro);
   document.getElementById('cine-skip-btn')?.addEventListener('click', () => {
     stopCinematicLoop();
     startLevel(0);
   });
 
-  // Workspace HUD & Pause
-  document.getElementById('pause-btn')?.addEventListener('click', () => {
-    state.paused = !state.paused;
-    render();
-  });
+  // Topbar controls
   document.getElementById('hud-sound-btn')?.addEventListener('click', () => {
     state.soundMuted = !state.soundMuted;
     setMuted(state.soundMuted);
     render();
   });
-  document.getElementById('open-settings-btn')?.addEventListener('click', () => {
-    state.showSettings = true;
+  document.getElementById('pause-btn')?.addEventListener('click', () => {
+    state.paused = !state.paused;
     render();
   });
 
-  // Pause Modal
+  // Physical Desk Objects
+  document.getElementById('obj-lamp-btn')?.addEventListener('click', () => {
+    playLampClick();
+    state.showSettings = true;
+    render();
+  });
+  document.getElementById('obj-laptop-btn')?.addEventListener('click', () => {
+    if (state.casePhase === 'arriving') openIncomingAlert();
+    else playKeyTap();
+  });
+  document.getElementById('obj-phone-btn')?.addEventListener('click', () => {
+    if (state.casePhase === 'arriving') openIncomingAlert();
+    else playKeyTap();
+  });
+  document.getElementById('obj-mouse-btn')?.addEventListener('click', runCoPilotScan);
+  document.getElementById('obj-dossier-btn')?.addEventListener('click', () => {
+    playPaper();
+    state.showDossier = true;
+    render();
+  });
+
+  document.getElementById('open-alert-btn')?.addEventListener('click', openIncomingAlert);
+
+  // Forensic inspection
+  document.getElementById('inspect-sender-btn')?.addEventListener('click', () => {
+    playKeyTap();
+    state.inspectedSender = !state.inspectedSender;
+    render();
+  });
+  document.getElementById('inspect-links-btn')?.addEventListener('click', () => {
+    playKeyTap();
+    state.inspectedLinks = !state.inspectedLinks;
+    render();
+  });
+
+  // Dossier modal
+  document.getElementById('close-dossier-btn')?.addEventListener('click', () => {
+    state.showDossier = false;
+    render();
+  });
+  document.getElementById('dossier-backdrop')?.addEventListener('click', (e) => {
+    if (e.target.id === 'dossier-backdrop') {
+      state.showDossier = false;
+      render();
+    }
+  });
+
+  // Pause modal
   document.getElementById('resume-btn')?.addEventListener('click', () => {
     state.paused = false;
+    render();
+  });
+  document.getElementById('pause-settings-btn')?.addEventListener('click', () => {
+    state.paused = false;
+    state.showSettings = true;
     render();
   });
   document.getElementById('pause-restart-btn')?.addEventListener('click', () => {
     startLevel(state.levelIndex);
   });
-  document.getElementById('pause-menu-btn')?.addEventListener('click', enterMainMenu);
+  document.getElementById('pause-intro-btn')?.addEventListener('click', beginFromBlackScreen);
 
-  // Settings Modal
+  // Settings modal
   document.getElementById('close-settings-btn')?.addEventListener('click', () => {
     state.showSettings = false;
     render();
@@ -965,7 +1186,7 @@ function bindEvents() {
   });
   document.getElementById('timer-toggle')?.addEventListener('change', (e) => {
     state.timerEnabled = e.target.checked;
-    if (state.timerEnabled && state.screen === 'play') {
+    if (state.timerEnabled && state.screen === 'play' && state.casePhase === 'inspecting') {
       startTimer();
     } else {
       stopTimer();
@@ -978,7 +1199,7 @@ function bindEvents() {
     state.screen = 'skill_report';
     render();
   });
-  document.getElementById('settings-menu-btn')?.addEventListener('click', enterMainMenu);
+  document.getElementById('settings-intro-btn')?.addEventListener('click', beginFromBlackScreen);
 
   document.querySelectorAll('[data-engine]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1006,7 +1227,7 @@ function bindEvents() {
     });
   });
 
-  // Gameplay controls
+  // Gameplay verdict & flags
   document.querySelectorAll('[data-flag]').forEach((btn) => {
     btn.addEventListener('click', () => {
       toggleFlag(btn.getAttribute('data-flag'));
@@ -1030,7 +1251,6 @@ function bindEvents() {
     render();
   });
 
-  document.getElementById('scan-btn')?.addEventListener('click', runCoPilotScan);
   document.getElementById('btn-safe')?.addEventListener('click', () => submitVerdict('safe'));
   document.getElementById('btn-scam')?.addEventListener('click', () => submitVerdict('scam'));
   document.getElementById('next-msg-btn')?.addEventListener('click', advanceMessage);
@@ -1041,13 +1261,11 @@ function bindEvents() {
     render();
   });
   document.getElementById('replay-all-btn')?.addEventListener('click', resetShiftAndStart);
-  document.getElementById('back-to-menu-btn')?.addEventListener('click', enterMainMenu);
+  document.getElementById('back-to-desk-btn')?.addEventListener('click', () => startLevel(0));
 }
 
 function render() {
   const root = document.getElementById('app');
-  const settingsHtml = renderSettingsModal();
-  const pauseHtml = renderPauseModal();
 
   if (state.screen === 'black') {
     root.innerHTML = renderBlackScreen();
@@ -1055,27 +1273,26 @@ function render() {
     return;
   }
 
-  if (state.screen === 'menu') {
-    root.innerHTML = `
-      <a class="skip-link" href="#desk-menu">Skip to Menu</a>
-      ${renderDeskMainMenu()}
-      ${settingsHtml}
-    `;
-    bindEvents();
-    return;
-  }
-
   if (state.screen === 'intro') {
-    root.innerHTML = renderCinematicHtml(state.introStep);
+    root.innerHTML = renderCinematicHtml(state.introStep, state.chosenStance);
     bindEvents();
     return;
   }
 
-  // Gameplay, Level End, and Skill Report all keep the exact table workspace image as the persistent environment
-  const tableUrl = resolveAssetUrl('assets/desk-workspace.jpg');
+  const deskUrl = resolveAssetUrl('assets/desk-workspace.jpg');
+  const settingsHtml = renderSettingsModal();
+  const dossierHtml = renderDossierModal();
+  const pauseHtml = renderPauseModal();
+
   let stageBody = '';
   if (state.screen === 'play') {
-    stageBody = renderGameplayInWorkspace();
+    stageBody = `
+      ${renderDeskHotspots()}
+      ${renderArrivingCue()}
+      ${renderInspectorWindow()}
+      ${renderAiHoloReadout()}
+      ${renderCharacterReactionDock()}
+    `;
   } else if (state.screen === 'level_end') {
     stageBody = renderLevelEndOverlay();
   } else {
@@ -1083,14 +1300,13 @@ function render() {
   }
 
   root.innerHTML = `
-    <div class="workspace-stage">
-      <div class="workspace-bg" style="background-image:url('${tableUrl}')" aria-hidden="true"></div>
-      <div class="workspace-vignette" aria-hidden="true"></div>
-      <div class="workspace-shell">
-        <a class="skip-link" href="#main-desk">Skip to Workspace</a>
-        ${renderDeskHud()}
-        <main id="main-desk">${stageBody}</main>
-      </div>
+    <div class="desk-world">
+      <div class="desk-world-bg" style="background-image:url('${deskUrl}')" aria-hidden="true"></div>
+      <div class="desk-light-overlay" aria-hidden="true"></div>
+      <a class="skip-link" href="#desk-stage">Skip to Desk</a>
+      ${renderSlimTopbar()}
+      <main id="desk-stage" class="desk-stage-area">${stageBody}</main>
+      ${dossierHtml}
       ${pauseHtml}
       ${settingsHtml}
     </div>
@@ -1112,6 +1328,12 @@ window.addEventListener('keydown', (e) => {
       render();
       return;
     }
+    if (state.showDossier) {
+      e.preventDefault();
+      state.showDossier = false;
+      render();
+      return;
+    }
     if (state.paused) {
       e.preventDefault();
       state.paused = false;
@@ -1119,21 +1341,29 @@ window.addEventListener('keydown', (e) => {
       return;
     }
   }
-  if (state.showSettings) return;
+  if (state.showSettings || state.showDossier) return;
 
   if (state.screen === 'black' && (e.key === 'Enter' || e.key === ' ')) {
     e.preventDefault();
-    enterMainMenu();
-    return;
-  }
-
-  if (state.screen === 'menu' && (e.key === 'Enter' || e.key === ' ')) {
-    e.preventDefault();
-    startIntro();
+    beginFromBlackScreen();
     return;
   }
 
   if (state.screen === 'intro') {
+    if (state.introStep === 2) {
+      if (e.key === '1') {
+        e.preventDefault();
+        chooseIntroStance('instinct');
+      } else if (e.key === '2') {
+        e.preventDefault();
+        chooseIntroStance('hybrid');
+      } else if (e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        stopCinematicLoop();
+        startLevel(0);
+      }
+      return;
+    }
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       advanceIntro();
@@ -1156,7 +1386,18 @@ window.addEventListener('keydown', (e) => {
   }
   if (state.paused) return;
 
-  if (!state.feedback) {
+  if (state.casePhase === 'arriving') {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openIncomingAlert();
+    } else if (k === 'a') {
+      e.preventDefault();
+      runCoPilotScan();
+    }
+    return;
+  }
+
+  if (state.casePhase === 'inspecting' && !state.feedback) {
     if (k === 's') {
       e.preventDefault();
       submitVerdict('safe');
@@ -1170,7 +1411,7 @@ window.addEventListener('keydown', (e) => {
       e.preventDefault();
       toggleFlag(RED_FLAGS[Number(k) - 1]);
     }
-  } else if (k === 'enter' || k === ' ') {
+  } else if (state.feedback && (e.key === 'Enter' || e.key === ' ')) {
     e.preventDefault();
     advanceMessage();
   }
