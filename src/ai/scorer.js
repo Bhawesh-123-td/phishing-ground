@@ -108,6 +108,7 @@ export class OnDeviceScorer {
           info,
           reason: `Connected to local OpenVINO ${info.openvino_version} on ${info.cpu_name}`,
         };
+        this.engine = 'openvino';
       } else {
         throw new Error('Unexpected /health payload');
       }
