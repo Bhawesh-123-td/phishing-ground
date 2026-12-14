@@ -677,130 +677,169 @@ input:focus-visible,
   overflow-y: auto;
 }
 
-/* Physical Desk Object Hotspots anchored to the exact objects in desk-workspace.jpg */
-.desk-object {
+/* Transparent Full-Object Hit-Zones mapped to exact physical items in desk-workspace.jpg */
+.desk-hit {
   position: absolute;
   z-index: 8;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 0.9rem;
+  cursor: pointer;
+  padding: 0;
+  color: #f8fafc;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+.desk-hit:hover:not(:disabled),
+.desk-hit:focus-visible:not(:disabled) {
+  border-color: rgba(125, 211, 252, 0.72);
+  background: rgba(56, 189, 248, 0.08);
+  box-shadow: 0 0 26px rgba(56, 189, 248, 0.28);
+  outline: none;
+}
+
+.desk-hit:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.hit-label {
+  position: absolute;
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.48rem 0.85rem;
-  border-radius: 0.65rem;
-  background: rgba(7, 12, 23, 0.82);
-  border: 1px solid rgba(125, 211, 252, 0.42);
+  gap: 0.35rem;
+  padding: 0.34rem 0.68rem;
+  border-radius: 999px;
+  background: rgba(5, 10, 20, 0.86);
+  border: 1px solid rgba(125, 211, 252, 0.48);
   color: #f1f5f9;
-  font-size: 0.77rem;
+  font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  cursor: pointer;
+  white-space: nowrap;
+  pointer-events: none;
   backdrop-filter: blur(8px);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6);
-  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease, filter 140ms ease;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+  transition: transform 150ms ease, border-color 150ms ease, background 150ms ease;
 }
 
-.desk-object:hover:not(:disabled) {
-  transform: translateY(-2px) scale(1.04);
+.desk-hit:hover:not(:disabled) .hit-label,
+.desk-hit:focus-visible:not(:disabled) .hit-label {
+  transform: scale(1.04);
   border-color: var(--accent);
-  box-shadow: 0 10px 26px rgba(56, 189, 248, 0.35);
 }
 
-.desk-object:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+/* Top-left white & warm desk lamp -> opens Settings & Under the Hood */
+.hit-lamp {
+  top: 0%;
+  left: 0%;
+  width: 21%;
+  height: 52%;
 }
 
-.desk-object.obj-alert {
-  border-color: var(--amber);
-  color: #fef3c7;
-  background: rgba(26, 18, 8, 0.9);
+.hit-lamp .hit-label {
+  bottom: 0.6rem;
+  left: 0.75rem;
+  border-color: rgba(251, 191, 36, 0.58);
+  color: #fde68a;
+}
+
+.hit-lamp:hover:not(:disabled),
+.hit-lamp:focus-visible:not(:disabled) {
+  border-color: rgba(251, 191, 36, 0.75);
+  background: rgba(251, 191, 36, 0.08);
+  box-shadow: 0 0 28px rgba(251, 191, 36, 0.25);
+}
+
+/* Top-center open laptop -> opens / toggles message, options, red flags, scan & verdicts */
+.hit-laptop {
+  top: 0%;
+  left: 22%;
+  width: 43%;
+  height: 36%;
+}
+
+.hit-laptop .hit-label {
+  top: 0.6rem;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.hit-laptop:hover:not(:disabled) .hit-label,
+.hit-laptop:focus-visible:not(:disabled) .hit-label {
+  transform: translateX(-50%) scale(1.04);
+}
+
+.hit-laptop.hit-alert {
+  border-color: rgba(251, 191, 36, 0.8);
+  background: rgba(251, 191, 36, 0.08);
   animation: objAlertPulse 1.7s infinite;
 }
 
-.desk-object.obj-active {
-  border-color: var(--accent);
-  background: rgba(10, 25, 48, 0.9);
-}
-
-/* Exact coordinates matching desk-workspace.jpg objects */
-.obj-lamp {
-  top: 14%;
-  left: 3%;
-  border-color: rgba(251, 191, 36, 0.55);
-  color: #fde68a;
-}
-
-.obj-laptop {
-  top: 8%;
-  left: 38%;
-}
-
-.obj-phone {
-  top: 47%;
-  left: 3.5%;
-}
-
-.obj-phone.obj-alert {
-  animation: objAlertPulse 1.7s infinite, phoneBuzzShake 2.1s infinite;
-}
-
-.obj-mouse {
-  top: 44%;
-  right: 4%;
-  border-color: rgba(56, 189, 248, 0.75);
-  color: #bae6fd;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6), 0 0 18px rgba(56, 189, 248, 0.25);
-}
-
-.obj-dossier {
-  bottom: 18%;
-  left: 3.5%;
-  border-color: rgba(251, 191, 36, 0.5);
-  color: #fde68a;
-}
-
-/* Arriving Center Cue */
-.arriving-cue {
-  position: absolute;
-  top: 56%;
-  left: 44%;
-  transform: translate(-50%, -50%);
-  z-index: 9;
-  max-width: 390px;
-  text-align: center;
-  padding: 0.95rem 1.25rem;
-  border-radius: 0.9rem;
-  background: rgba(5, 10, 20, 0.88);
-  border: 1px solid rgba(251, 191, 36, 0.55);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7);
-  animation: msgSlideIn 220ms ease;
-}
-
-.arriving-cue h3 {
-  margin: 0.2rem 0 0.35rem;
-  font-size: 1rem;
+.hit-laptop.hit-alert .hit-label {
+  border-color: var(--amber);
+  background: rgba(28, 19, 8, 0.92);
   color: #fef3c7;
 }
 
-.arriving-cue p {
-  margin: 0 0 0.7rem;
-  font-size: 0.84rem;
-  color: var(--muted);
+.hit-laptop.hit-active {
+  border-color: rgba(56, 189, 248, 0.65);
 }
 
-/* Compact In-World Inspection Window (keeps laptop, lamp & mouse visible!) */
+/* Middle-right glowing blue mouse -> runs On-Device AI Co-pilot Scan */
+.hit-mouse {
+  top: 37%;
+  left: 71%;
+  width: 15%;
+  height: 28%;
+}
+
+.hit-mouse .hit-label {
+  bottom: 0.4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  border-color: rgba(56, 189, 248, 0.68);
+  color: #bae6fd;
+}
+
+.hit-mouse:hover:not(:disabled) .hit-label,
+.hit-mouse:focus-visible:not(:disabled) .hit-label {
+  transform: translateX(-50%) scale(1.04);
+}
+
+/* Bottom-left subtle citizen case dossier trigger */
+.hit-dossier {
+  bottom: 1rem;
+  left: 1rem;
+  padding: 0.42rem 0.78rem;
+  border-radius: 999px;
+  background: rgba(7, 12, 23, 0.84);
+  border: 1px solid rgba(251, 191, 36, 0.52);
+  color: #fde68a;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  backdrop-filter: blur(8px);
+}
+
+.desk-mobile-bar {
+  display: none;
+}
+
+/* Centered In-World Laptop Terminal Overlay (leaves top-left lamp, top laptop edge & blue mouse visible!) */
 .desk-inspector {
   position: relative;
   z-index: 12;
-  width: min(94vw, 550px);
-  margin: 4.1rem auto 1rem 17%;
-  background: rgba(6, 11, 22, 0.9);
-  border: 1px solid rgba(92, 134, 194, 0.5);
+  width: min(94vw, 530px);
+  margin: 18vh auto 1.2rem;
+  background: rgba(6, 11, 22, 0.91);
+  border: 1px solid rgba(92, 134, 194, 0.52);
   border-radius: 0.95rem;
   padding: 0.85rem 1rem;
   backdrop-filter: blur(12px);
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.74);
   overflow: hidden;
 }
 
@@ -1181,23 +1220,39 @@ input:focus-visible,
 .char-dock-line { margin: 0.12rem 0 0; font-size: 0.76rem; color: #e2e8f0; line-height: 1.35; }
 
 /* Responsive Fallback for Narrow/Mobile Screens so desk objects & inspector stack cleanly */
-@media (max-width: 960px) {
+@media (max-width: 860px) {
   .desk-stage-area {
     padding: 0.75rem 0.75rem 6rem;
     display: flex;
     flex-direction: column;
     gap: 0.65rem;
   }
-  .desk-object {
-    position: static;
-    width: fit-content;
+  .desk-hit {
+    display: none;
   }
-  .desk-objects-mobile-bar {
+  .desk-mobile-bar {
     display: flex;
     flex-wrap: wrap;
     gap: 0.45rem;
+    justify-content: center;
   }
-  .arriving-cue,
+  .desk-mobile-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.42rem 0.75rem;
+    border-radius: 999px;
+    background: rgba(7, 12, 23, 0.88);
+    border: 1px solid rgba(125, 211, 252, 0.48);
+    color: #f1f5f9;
+    font-size: 0.75rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .desk-mobile-pill.hit-alert {
+    border-color: var(--amber);
+    color: #fef3c7;
+  }
   .desk-inspector,
   .ai-holo-card {
     position: relative;

@@ -58,6 +58,7 @@ const state = {
   introStep: 0,
   chosenStance: null, // 'instinct' | 'hybrid' | null
   casePhase: 'arriving', // 'arriving' | 'inspecting' | 'resolved'
+  inspectorOpen: false,
   inspectedSender: false,
   inspectedLinks: false,
   showDossier: false,
@@ -75,7 +76,7 @@ const state = {
   lastHitShake: false,
   animateNewMsg: false,
   animateStamp: false,
-  analystLine: 'Click the glowing laptop or phone on the desk to open the incoming alert.',
+  analystLine: 'Click the Laptop on the desk to open the incoming alert, or click the Lamp for Settings.',
 
   familyStats: createFamilyStats(),
   recentOutcomes: [],
@@ -231,6 +232,7 @@ function loadNextMessage(playSound = true) {
   state.currentDisplayText = mutated.text;
   state.currentMutations = mutated.applied;
   state.casePhase = 'arriving';
+  state.inspectorOpen = false;
   state.inspectedSender = false;
   state.inspectedLinks = false;
   state.samplerInfo = picked.distribution;
@@ -243,9 +245,7 @@ function loadNextMessage(playSound = true) {
   state.animateStamp = false;
 
   const isEmail = picked.message.channel === 'email';
-  state.analystLine = isEmail
-    ? `New email arrived on the laptop for ${level.personaName}. Click the laptop to open it.`
-    : `Desk phone is buzzing with a new ${picked.message.channel === 'whatsapp' ? 'chat' : 'SMS'}. Click the phone to pick up.`;
+  state.analystLine = `Alert ${state.messageIndex + 1}/${level.roundSize} arrived for ${level.personaName}. Click the Laptop on the desk to open options, or click the Lamp for Settings.`;
 
   stopTimer();
   if (playSound) {
@@ -257,14 +257,26 @@ function loadNextMessage(playSound = true) {
 function openIncomingAlert() {
   if (state.screen !== 'play' || state.casePhase !== 'arriving' || !state.currentMessage) return;
   state.casePhase = 'inspecting';
+  state.inspectorOpen = true;
   state.animateNewMsg = true;
   state.messageShownAt = performance.now();
   state.analystLine =
     state.chosenStance === 'instinct'
       ? 'Check the sender and links closely—or click the blue mouse if you want an AI Scan.'
-      : 'Inspect the message details, or click the glowing blue mouse to run an on-device AI Scan.';
+      : 'Inspect the message options below, or click the glowing blue mouse for an on-device AI Scan.';
   playKeyTap();
   startTimer();
+  render();
+}
+
+function handleLaptopClick() {
+  if (state.screen !== 'play' || !state.currentMessage) return;
+  if (state.casePhase === 'arriving') {
+    openIncomingAlert();
+    return;
+  }
+  state.inspectorOpen = !state.inspectorOpen;
+  playKeyTap();
   render();
 }
 
@@ -441,6 +453,7 @@ async function runCoPilotScan() {
     state.messageShownAt = performance.now();
     startTimer();
   }
+  state.inspectorOpen = true;
 
   state.scanning = true;
   state.analystLine = 'Running on-device word-occlusion scan right on our workstation...';
@@ -574,79 +587,79 @@ function renderDeskHotspots() {
   if (!msg) return '';
 
   const isArriving = state.casePhase === 'arriving';
-  const isEmail = msg.channel === 'email';
-  const laptopAlert = isArriving && isEmail;
-  const phoneAlert = isArriving && !isEmail;
   const scanDisabled =
     state.scanning || state.scansLeft <= 0 || Boolean(state.feedback) || state.modelStatus === 'error';
+  const laptopLabel = isArriving
+    ? '💻 New Alert · Click Laptop'
+    : state.inspectorOpen
+      ? '💻 Laptop Open · Click to Hide'
+      : '💻 Click Laptop · Open Options';
 
   return `
-    <div class="desk-objects-mobile-bar">
-      <button type="button" id="obj-lamp-btn" class="desk-object obj-lamp" title="Desk Lamp — Settings & Intel Benchmarks">
-        💡 Desk Lamp · Settings
+    <button
+      type="button"
+      id="hit-lamp-btn"
+      class="desk-hit hit-lamp"
+      aria-label="Desk Lamp — Open Settings and Under the Hood"
+      title="Click the Desk Lamp to open Settings & Under the Hood"
+    >
+      <span class="hit-label">💡 Lamp · Settings</span>
+    </button>
+
+    <button
+      type="button"
+      id="hit-laptop-btn"
+      class="desk-hit hit-laptop ${isArriving ? 'hit-alert' : state.inspectorOpen ? 'hit-active' : ''}"
+      aria-label="Laptop — Open or toggle message options"
+      title="Click the Laptop to open or hide the message and options"
+    >
+      <span class="hit-label">${laptopLabel}</span>
+    </button>
+
+    <button
+      type="button"
+      id="hit-mouse-btn"
+      class="desk-hit hit-mouse ${state.scanning ? 'hit-active' : ''}"
+      ${scanDisabled ? 'disabled' : ''}
+      aria-label="Glowing Blue Mouse — Run On-Device AI Co-pilot Scan"
+      title="Click the Blue Mouse (or press A) to run On-Device AI Scan"
+    >
+      <span class="hit-label">🖱️ Mouse · AI Scan (${state.scansLeft})</span>
+    </button>
+
+    <button
+      type="button"
+      id="hit-dossier-btn"
+      class="desk-hit hit-dossier"
+      aria-label="Case File — Open citizen dossier and safety guide"
+      title="Open citizen dossier & safety guide"
+    >
+      📁 Case File · ${escapeHtml(level.personaName.split(' ')[0])}
+    </button>
+
+    <div class="desk-mobile-bar" aria-label="Desk controls">
+      <button type="button" id="mob-lamp-btn" class="desk-mobile-pill">💡 Lamp · Settings</button>
+      <button type="button" id="mob-laptop-btn" class="desk-mobile-pill ${isArriving ? 'hit-alert' : ''}">
+        ${isArriving ? '💻 Open Alert' : state.inspectorOpen ? '💻 Hide Options' : '💻 Open Options'}
       </button>
-
-      <button
-        type="button"
-        id="obj-laptop-btn"
-        class="desk-object obj-laptop ${laptopAlert ? 'obj-alert' : state.casePhase === 'inspecting' && isEmail ? 'obj-active' : ''}"
-        title="Workstation Laptop — Receive & inspect emails"
-      >
-        ${laptopAlert ? '💻 New Email! Open' : '💻 Laptop Terminal'}
+      <button type="button" id="mob-mouse-btn" class="desk-mobile-pill" ${scanDisabled ? 'disabled' : ''}>
+        🖱️ AI Scan (${state.scansLeft})
       </button>
-
-      <button
-        type="button"
-        id="obj-phone-btn"
-        class="desk-object obj-phone ${phoneAlert ? 'obj-alert' : state.casePhase === 'inspecting' && !isEmail ? 'obj-active' : ''}"
-        title="Desk Phone — Receive SMS & Chat alerts"
-      >
-        ${phoneAlert ? `📱 Incoming ${msg.channel === 'whatsapp' ? 'Chat' : 'SMS'}!` : '📱 Desk Phone'}
-      </button>
-
-      <button
-        type="button"
-        id="obj-mouse-btn"
-        class="desk-object obj-mouse ${state.scanning ? 'obj-active' : ''}"
-        ${scanDisabled ? 'disabled' : ''}
-        title="Click blue mouse (or press A) to run on-device AI Co-pilot Scan"
-      >
-        🖱️ AI Scan [A] (${state.scansLeft})
-      </button>
-
-      <button type="button" id="obj-dossier-btn" class="desk-object obj-dossier" title="Open citizen dossier & safety guide">
-        📁 Case File · ${escapeHtml(level.personaName.split(' ')[0])}
-      </button>
-    </div>
-  `;
-}
-
-function renderArrivingCue() {
-  if (state.casePhase !== 'arriving' || !state.currentMessage) return '';
-  const level = LEVELS[state.levelIndex];
-  const msg = state.currentMessage;
-  const isEmail = msg.channel === 'email';
-  const deviceLabel = isEmail ? '💻 Laptop' : '📱 Desk Phone';
-  const msgLabel = isEmail ? 'email' : msg.channel === 'whatsapp' ? 'chat message' : 'SMS alert';
-
-  return `
-    <div class="arriving-cue" role="status" aria-live="polite">
-      <span class="level-tag">Alert ${state.messageIndex + 1} of ${level.roundSize} Incoming</span>
-      <h3>${deviceLabel} Receiving ${escapeHtml(msgLabel)}</h3>
-      <p>Click the glowing <strong>${deviceLabel}</strong> on the desk (or press <code>Enter</code>) to open & investigate it.</p>
-      <button type="button" id="open-alert-btn" class="btn-primary" style="margin-top:0;">
-        Open ${deviceLabel} →
+      <button type="button" id="mob-dossier-btn" class="desk-mobile-pill">
+        📁 ${escapeHtml(level.personaName.split(' ')[0])}
       </button>
     </div>
   `;
 }
 
 function renderInspectorWindow() {
-  if (state.casePhase === 'arriving' || !state.currentMessage) return '';
+  if (!state.inspectorOpen || state.casePhase === 'arriving' || !state.currentMessage) return '';
   const level = LEVELS[state.levelIndex];
   const msg = state.currentMessage;
   const ch = CHANNEL_META[msg.channel] || CHANNEL_META.sms;
   const locked = Boolean(state.feedback);
+  const scanDisabled =
+    state.scanning || state.scansLeft <= 0 || locked || state.modelStatus === 'error';
   const indicators = analyzeMessageIndicators(msg, state.currentDisplayText);
 
   const timerTrack = state.timerEnabled
@@ -755,9 +768,12 @@ function renderInspectorWindow() {
           <span class="channel-badge">${ch.icon} ${ch.label}</span>
           <span class="sender-id">${escapeHtml(msg.sender)}</span>
         </div>
-        <span class="latency-text">
-          Alert ${state.messageIndex + 1}/${level.roundSize}${state.timerEnabled ? ` · <span id="timer-label">${state.timerExpired ? '0s' : `${state.secondsLeft}s`}</span>` : ''}
-        </span>
+        <div style="display:flex;align-items:center;gap:0.45rem;">
+          <span class="latency-text">
+            Alert ${state.messageIndex + 1}/${level.roundSize}${state.timerEnabled ? ` · <span id="timer-label">${state.timerExpired ? '0s' : `${state.secondsLeft}s`}</span>` : ''}
+          </span>
+          <button type="button" id="minimize-inspector-btn" class="btn-chip" style="padding:0.15rem 0.45rem;" title="Hide back to desk (click Laptop to reopen)">✕</button>
+        </div>
       </div>
 
       ${stampHtml}
@@ -772,6 +788,9 @@ function renderInspectorWindow() {
         </button>
         <button type="button" id="inspect-links-btn" class="btn-investigate ${state.inspectedLinks ? 'active' : ''}">
           🔗 Inspect Links & Triggers
+        </button>
+        <button type="button" id="scan-btn" class="btn-investigate" ${scanDisabled ? 'disabled' : ''}>
+          🔍 AI Scan [A] (${state.scansLeft})
         </button>
       </div>
 
@@ -1106,28 +1125,32 @@ function bindEvents() {
     render();
   });
 
-  // Physical Desk Objects
-  document.getElementById('obj-lamp-btn')?.addEventListener('click', () => {
+  // Physical Desk Hit-Zones (+ responsive fallback pills)
+  const openLampSettings = () => {
     playLampClick();
     state.showSettings = true;
     render();
-  });
-  document.getElementById('obj-laptop-btn')?.addEventListener('click', () => {
-    if (state.casePhase === 'arriving') openIncomingAlert();
-    else playKeyTap();
-  });
-  document.getElementById('obj-phone-btn')?.addEventListener('click', () => {
-    if (state.casePhase === 'arriving') openIncomingAlert();
-    else playKeyTap();
-  });
-  document.getElementById('obj-mouse-btn')?.addEventListener('click', runCoPilotScan);
-  document.getElementById('obj-dossier-btn')?.addEventListener('click', () => {
+  };
+  const openCitizenDossier = () => {
     playPaper();
     state.showDossier = true;
     render();
-  });
+  };
+  document.getElementById('hit-lamp-btn')?.addEventListener('click', openLampSettings);
+  document.getElementById('mob-lamp-btn')?.addEventListener('click', openLampSettings);
+  document.getElementById('hit-laptop-btn')?.addEventListener('click', handleLaptopClick);
+  document.getElementById('mob-laptop-btn')?.addEventListener('click', handleLaptopClick);
+  document.getElementById('hit-mouse-btn')?.addEventListener('click', runCoPilotScan);
+  document.getElementById('mob-mouse-btn')?.addEventListener('click', runCoPilotScan);
+  document.getElementById('scan-btn')?.addEventListener('click', runCoPilotScan);
+  document.getElementById('hit-dossier-btn')?.addEventListener('click', openCitizenDossier);
+  document.getElementById('mob-dossier-btn')?.addEventListener('click', openCitizenDossier);
 
-  document.getElementById('open-alert-btn')?.addEventListener('click', openIncomingAlert);
+  document.getElementById('minimize-inspector-btn')?.addEventListener('click', () => {
+    playKeyTap();
+    state.inspectorOpen = false;
+    render();
+  });
 
   // Forensic inspection
   document.getElementById('inspect-sender-btn')?.addEventListener('click', () => {
@@ -1288,7 +1311,6 @@ function render() {
   if (state.screen === 'play') {
     stageBody = `
       ${renderDeskHotspots()}
-      ${renderArrivingCue()}
       ${renderInspectorWindow()}
       ${renderAiHoloReadout()}
       ${renderCharacterReactionDock()}
@@ -1398,6 +1420,12 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (state.casePhase === 'inspecting' && !state.feedback) {
+    if (!state.inspectorOpen && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      state.inspectorOpen = true;
+      render();
+      return;
+    }
     if (k === 's') {
       e.preventDefault();
       submitVerdict('safe');
