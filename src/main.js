@@ -21,6 +21,12 @@ import {
 import { OnDeviceScorer } from './ai/scorer.js';
 import { loadBenchmarksJson, renderUnderTheHoodPanel } from './ui/under_the_hood.js';
 import { renderLearnCard, renderSkillReportScreen } from './ui/skill_report.js';
+import {
+  renderDeskAnalystSvg,
+  renderHappyCitizenSvg,
+  renderIntroSceneSvg,
+  renderTitleDeskSvg,
+} from './ui/desk_art.js';
 
 const CHANNEL_META = {
   sms: { icon: '💬', label: 'SMS', css: 'ch-sms' },
@@ -30,10 +36,37 @@ const CHANNEL_META = {
 
 const PERSONA_AVATARS = ['👵🏽', '🧑🏽‍🎓', '👨🏽‍💼', '🛵', '👩🏽‍🏫'];
 
+const HAPPY_QUOTES = [
+  'Thank you, Arjun! You saved my hard-earned money!',
+  'Phew! I almost fell for that trap—you are a lifesaver!',
+  'Good thing I checked with the Suraksha Desk first!',
+  'You spotted that instantly! My account is completely safe.',
+];
+
+const INTRO_SCENES = [
+  {
+    title: 'Night Shift at the Suraksha Desk',
+    caption:
+      'Meet Arjun — a junior cyber-defense analyst working late at the Suraksha Desk to help everyday citizens stay safe.',
+  },
+  {
+    title: 'Scam Wave Hits Citizens',
+    caption:
+      'Fake KYC alerts, UPI collect traps, and urgent impersonations are flooding people’s phones—mixed in with real bank updates.',
+  },
+  {
+    title: 'On-Device AI Shield Ready',
+    caption:
+      'With an on-device AI scanner on his desk monitor and his own sharp instincts, Arjun picks up the first citizen’s case...',
+  },
+];
+
 const scorer = new OnDeviceScorer();
 
 const state = {
-  screen: 'title', // 'title' | 'play' | 'level_end' | 'skill_report'
+  screen: 'title', // 'title' | 'intro' | 'play' | 'level_end' | 'skill_report'
+  introStep: 0,
+  showSettings: false,
   levelIndex: 0,
   score: 0,
   streak: 0,
@@ -71,7 +104,6 @@ const state = {
   modelStatus: 'loading', // 'loading' | 'ready' | 'error'
   modelError: null,
   latencyStats: { engine: 'wasm', count: 0, lastMs: null, p50Ms: null, p95Ms: null },
-  showUnderHood: false,
   benchmarks: null,
   benchmarksError: null,
 };
@@ -102,8 +134,7 @@ function startTimer() {
   if (!state.timerEnabled || state.feedback || state.screen !== 'play') return;
 
   timerHandle = window.setInterval(() => {
-    if (state.feedback || state.screen !== 'play' || !state.timerEnabled) {
-      stopTimer();
+    if (state.feedback || state.screen !== 'play' || !state.timerEnabled || state.showSettings) {
       return;
     }
     if (state.secondsLeft > 0) {
@@ -124,7 +155,7 @@ function updateTimerDom() {
   const pct = Math.max(0, Math.round((state.secondsLeft / level.secondsPerMessage) * 100));
   fill.style.width = `${pct}%`;
   fill.classList.toggle('urgent', state.secondsLeft <= 6);
-  label.textContent = state.timerExpired ? '0s (no speed bonus)' : `${state.secondsLeft}s`;
+  label.textContent = state.timerExpired ? '0s' : `${state.secondsLeft}s`;
 }
 
 function loadNextMessage(playSound = true) {
@@ -156,8 +187,27 @@ function loadNextMessage(playSound = true) {
   if (playSound) playPing();
 }
 
+function startIntro() {
+  stopTimer();
+  state.screen = 'intro';
+  state.introStep = 0;
+  playPing();
+  render();
+}
+
+function advanceIntro() {
+  if (state.introStep + 1 < INTRO_SCENES.length) {
+    state.introStep += 1;
+    playPing();
+    render();
+  } else {
+    startLevel(0);
+  }
+}
+
 function startLevel(idx) {
   stopTimer();
+  state.showSettings = false;
   state.levelIndex = idx;
   const level = LEVELS[idx];
   state.screen = 'play';
@@ -327,6 +377,7 @@ function renderScanPanel() {
   const riskClass = riskPct >= 65 ? 'risk-high' : riskPct >= 40 ? 'risk-mid' : 'risk-low';
   const riskIcon = riskPct >= 65 ? '🚨' : riskPct >= 40 ? '⚠️' : '🛡️';
   const predLabel = FAMILY_LABELS[out.predictedClass] || out.predictedClass;
+  const engineTag = out.engineUsed === 'openvino' ? 'Local OpenVINO CPU' : 'Browser WASM';
 
   const scamPills = out.topScamWords
     .map(
@@ -342,115 +393,133 @@ function renderScanPanel() {
     )
     .join('');
 
-  const engineTag = out.engineUsed === 'openvino' ? 'Local OpenVINO CPU' : 'Browser WASM';
-
   return `
     <div class="scan-result" aria-live="polite">
       <div class="scan-head">
         <span class="risk-badge ${riskClass}">${riskIcon} ${riskPct}% Scam Risk · ${escapeHtml(predLabel)}</span>
-        <span class="latency-text">Batched ${out.batchSize} variants in ${out.latencyMs.toFixed(2)} ms · ${engineTag}</span>
+        <span class="latency-text">${out.latencyMs.toFixed(2)} ms · ${engineTag}</span>
       </div>
-      <div>
-        <strong style="font-size:0.78rem;color:var(--muted);">Word-occlusion drivers (1 batched inference call):</strong>
-        <div class="word-pills">
-          ${scamPills || '<span class="word-pill">No strong scam tokens</span>'}
-          ${safePills}
-        </div>
+      <div class="word-pills">
+        ${scamPills || '<span class="word-pill">No strong scam tokens</span>'}
+        ${safePills}
       </div>
-      <p class="scan-note">Co-pilot runs 100% on-device. Scammers at high mutation can fool AI—always verify yourself.</p>
     </div>
   `;
 }
 
 function renderTopbar() {
-  const lat = state.latencyStats;
-  const latPill =
-    lat.count > 0
-      ? ` · p50 ${lat.p50Ms.toFixed(2)}ms`
-      : '';
-
-  let aiPill = `<span class="pill">⏳ Loading AI...</span>`;
-  if (state.modelStatus === 'ready') {
-    const engLabel = scorer.engine === 'openvino' ? 'OpenVINO' : 'ORT-Web WASM';
-    aiPill = `<span class="pill pill-ready">⚡ ${engLabel}${latPill}</span>`;
-  } else if (state.modelStatus === 'error') {
-    aiPill = `<span class="pill pill-error">⚠ Manual Mode</span>`;
-  }
-
   return `
     <header class="topbar">
       <div class="brand" id="brand-home" role="button" tabindex="0" title="Return to Title Screen">
         <span class="logo" aria-hidden="true">SD</span>
         <div>
           <h1>Phishing Ground</h1>
-          <p>Suraksha Desk · Scam Defense Trainer</p>
+          <p>Suraksha Desk</p>
         </div>
       </div>
       <div class="header-pills">
-        <span class="pill pill-privacy">🔒 100% On-Device</span>
-        ${aiPill}
-        <button type="button" id="mute-btn" class="btn-chip" aria-pressed="${state.soundMuted ? 'true' : 'false'}" title="Toggle sound effects">
-          ${state.soundMuted ? '🔇 Muted' : '🔊 SFX'}
-        </button>
-        <button type="button" id="toggle-uth-btn" class="btn-chip ${state.showUnderHood ? 'active' : ''}" aria-expanded="${state.showUnderHood ? 'true' : 'false'}">
-          ⚙️ Under the Hood
+        <button type="button" id="open-settings-btn" class="btn-chip ${state.showSettings ? 'active' : ''}" aria-expanded="${state.showSettings ? 'true' : 'false'}">
+          ⚙ Settings
         </button>
       </div>
     </header>
   `;
 }
 
-function renderTitleScreen() {
-  const cases = LEVELS.map((lv, idx) => `
-    <button type="button" class="case-card" data-start-level="${idx}">
-      <span class="case-avatar" aria-hidden="true">${PERSONA_AVATARS[idx] || '🛡️'}</span>
-      <span class="level-tag" style="display:block;">Case 0${lv.id}</span>
-      <h3>${escapeHtml(lv.personaName)}</h3>
-      <p>${escapeHtml(lv.personaRole)}</p>
-      <p style="margin-top:0.35rem;color:var(--accent);font-weight:700;">${escapeHtml(lv.title)}</p>
-      <p style="margin-top:0.2rem;">Savings: ${formatRupees(lv.startingSavings)}</p>
-    </button>
-  `).join('');
+function renderSettingsModal() {
+  if (!state.showSettings) return '';
+  const levelButtons = LEVELS.map(
+    (lv, i) => `
+      <button type="button" class="btn-chip ${i === state.levelIndex && state.screen === 'play' ? 'active' : ''}" data-level="${i}">
+        Case 0${lv.id}: ${escapeHtml(lv.personaName.split(' ')[0])}
+      </button>
+    `,
+  ).join('');
+
+  const uthHtml = renderUnderTheHoodPanel({
+    scorer,
+    benchmarks: state.benchmarks,
+    benchmarksError: state.benchmarksError,
+    onCloseButton: false,
+  });
 
   return `
-    <section class="title-hero" aria-label="Game start screen">
-      <span class="hero-kicker">🛡️ Game for Good 2026 · On-Device AI Edition</span>
-      <h2 class="hero-title">Defend Citizens at the Suraksha Desk.</h2>
-      <p class="hero-lead">
-        Scammers are flooding inboxes with fake KYC freezes, UPI collect traps, and urgent impersonations—mixed with real bank alerts.
-        Protect each citizen's savings before they hit ₹0, use your on-device AI Co-pilot wisely, and outsmart an adaptive adversary.
-      </p>
+    <div class="modal-backdrop" id="settings-backdrop" role="dialog" aria-modal="true" aria-label="Game settings and under the hood">
+      <div class="settings-modal">
+        <div class="uth-row-between">
+          <div>
+            <span class="level-tag">Suraksha Desk Console</span>
+            <h2 style="margin:0.15rem 0 0;font-size:1.2rem;">⚙ Settings & Under the Hood</h2>
+          </div>
+          <button type="button" id="close-settings-btn" class="btn-chip">✕ Close (Esc)</button>
+        </div>
 
-      <div class="hero-cta-row">
-        <button type="button" id="start-shift-btn" class="btn-start-game">
-          ▶ START SHIFT (CASE 01)
+        <div class="settings-grid">
+          <div class="settings-card">
+            <h4>Gameplay Options</h4>
+            <label class="toggle-label" style="margin-bottom:0.55rem;">
+              <span>🔊 Sound Effects</span>
+              <input type="checkbox" id="sfx-toggle" ${!state.soundMuted ? 'checked' : ''} />
+            </label>
+            <label class="toggle-label">
+              <span>⏱ Per-Message Timer</span>
+              <input type="checkbox" id="timer-toggle" ${state.timerEnabled ? 'checked' : ''} />
+            </label>
+          </div>
+
+          <div class="settings-card">
+            <h4>Jump to Citizen Case</h4>
+            <div class="level-tabs">${levelButtons}</div>
+            ${
+              state.allHistory.length > 0
+                ? `<button type="button" id="settings-report-btn" class="btn-chip" style="margin-top:0.65rem;">🏅 View Skill Report</button>`
+                : ''
+            }
+          </div>
+        </div>
+
+        ${uthHtml}
+      </div>
+    </div>
+  `;
+}
+
+function renderTitleScreen() {
+  return `
+    <section class="classic-start" aria-label="Phishing Ground title screen">
+      ${renderTitleDeskSvg()}
+      <h2 class="classic-title">Phishing Ground</h2>
+      <p class="classic-subtitle">Suraksha Desk · Citizen Scam Defense</p>
+      <button type="button" id="start-shift-btn" class="btn-start-game">
+        ▶ CLICK TO START
+      </button>
+      <p class="classic-hint">Press Enter or click to begin · All options & Intel benchmarks live in ⚙ Settings</p>
+    </section>
+  `;
+}
+
+function renderIntroCutscene() {
+  const scene = INTRO_SCENES[state.introStep];
+  const isLast = state.introStep === INTRO_SCENES.length - 1;
+  const dots = INTRO_SCENES.map(
+    (_, i) => `<span class="cutscene-dot ${i <= state.introStep ? 'active' : ''}"></span>`,
+  ).join('');
+
+  return `
+    <section class="cutscene-card" aria-label="Suraksha Desk backstory cutscene">
+      <span class="level-tag">Story · Scene ${state.introStep + 1} of ${INTRO_SCENES.length}</span>
+      <div style="margin-top:0.75rem;">${renderIntroSceneSvg(state.introStep)}</div>
+      <div class="cutscene-dots" aria-hidden="true">${dots}</div>
+      <h2 class="cutscene-title">${escapeHtml(scene.title)}</h2>
+      <p class="cutscene-caption">${escapeHtml(scene.caption)}</p>
+      <div class="cutscene-actions">
+        <button type="button" id="intro-next-btn" class="btn-start-game" style="padding:0.75rem 1.4rem;font-size:0.98rem;">
+          ${isLast ? '▶ Start Case 01' : 'Next →'}
         </button>
-        <span class="pill pill-privacy">
-          ${
-            scorer.engine === 'openvino'
-              ? '🔒 Zero Cloud Calls · Running on Local Intel OpenVINO CPU'
-              : '🔒 Zero Cloud Calls · Running Locally in Browser WASM'
-          }
-        </span>
+        <button type="button" id="intro-skip-btn" class="btn-chip" style="padding:0.7rem 1rem;">
+          Skip ⏭
+        </button>
       </div>
-
-      <div class="how-grid">
-        <div class="how-card">
-          <strong>1. Inspect the Phone</strong>
-          <span>Spot urgency, fake links, OTP/PIN asks, or legitimate look-alikes. Press <code>S</code> (SAFE) or <code>F</code> (SCAM).</span>
-        </div>
-        <div class="how-card">
-          <strong>2. Deploy AI Scan (3/level)</strong>
-          <span>Press <code>A</code> to run on-device word-occlusion AI and highlight suspicious words in one batched pass.</span>
-        </div>
-        <div class="how-card">
-          <strong>3. Beat Adaptive Scammers</strong>
-          <span>As your accuracy climbs, scammers mutate text with Hinglish, leetspeak, and spacing to fool the AI!</span>
-        </div>
-      </div>
-
-      <span class="level-tag" style="display:block;margin-bottom:0.55rem;">Or Jump Straight to a Citizen Case:</span>
-      <div class="case-grid">${cases}</div>
     </section>
   `;
 }
@@ -462,7 +531,7 @@ function renderHudStrip() {
   const pips = Array.from({ length: level.roundSize }, (_, i) => {
     const past = state.roundHistory[i];
     if (past) {
-      return `<span class="pip ${past.result.verdictCorrect ? 'ok' : 'bad'}" title="Message ${i + 1}: ${past.result.verdictCorrect ? 'Correct' : 'Missed'}"></span>`;
+      return `<span class="pip ${past.result.verdictCorrect ? 'ok' : 'bad'}" title="Message ${i + 1}: ${past.result.verdictCorrect ? 'Solved' : 'Missed'}"></span>`;
     }
     if (i === state.messageIndex && state.screen === 'play') {
       return `<span class="pip current" title="Current Message ${i + 1}"></span>`;
@@ -473,7 +542,7 @@ function renderHudStrip() {
   return `
     <div class="hud-strip" aria-label="Game status HUD">
       <div class="hud-tile ${state.lastHitShake ? 'shake' : ''}">
-        <span class="hud-k">Citizen Savings</span>
+        <span class="hud-k">${escapeHtml(level.personaName.split(' ')[0])}'s Savings</span>
         <span class="hud-v ${pct <= 35 ? 'savings-low' : ''}">${formatRupees(state.savings)}</span>
       </div>
       <div class="hud-tile">
@@ -481,15 +550,11 @@ function renderHudStrip() {
         <span class="hud-v">${state.score.toLocaleString()}</span>
       </div>
       <div class="hud-tile">
-        <span class="hud-k">Streak Multiplier</span>
+        <span class="hud-k">Streak</span>
         <span class="hud-v ${state.streak >= 2 ? 'streak-hot' : ''}">${state.streak} 🔥 (${mult.toFixed(2)}x)</span>
       </div>
-      <div class="hud-tile">
-        <span class="hud-k">Scammer AI Threat</span>
-        <span class="hud-v">m = ${state.mutationIntensity.toFixed(2)}</span>
-      </div>
     </div>
-    <div class="pip-strip" aria-label="Round progress">${pips}</div>
+    <div class="pip-strip" aria-label="Case progress">${pips}</div>
   `;
 }
 
@@ -497,16 +562,15 @@ function renderSidebar() {
   const level = LEVELS[state.levelIndex];
   const pct = Math.max(0, Math.round((state.savings / level.startingSavings) * 100));
   const avatar = PERSONA_AVATARS[state.levelIndex] || '🛡️';
-  const levelButtons = LEVELS.map(
-    (lv, i) => `
-      <button type="button" class="btn-chip ${i === state.levelIndex ? 'active' : ''}" data-level="${i}">
-        L${lv.id}
-      </button>
-    `,
-  ).join('');
+
+  let mood = 'working';
+  if (state.scanning) mood = 'scanning';
+  else if (state.feedback) mood = state.feedback.verdictCorrect ? 'happy' : 'alert';
 
   return `
-    <aside class="panel" aria-label="Citizen dossier and desk settings">
+    <aside class="panel" aria-label="Arjun's Suraksha Desk and citizen dossier">
+      ${renderDeskAnalystSvg(mood)}
+
       <div class="persona-card-head">
         <span class="persona-avatar-lg" aria-hidden="true">${avatar}</span>
         <div>
@@ -525,56 +589,13 @@ function renderSidebar() {
         <div class="meter-fill ${pct <= 35 ? 'low' : ''}" style="width: ${pct}%"></div>
       </div>
 
-      <div class="mutation-box" aria-label="Scammer AI adaptive mutation intensity">
+      <div class="mutation-box" aria-label="Scammer AI threat level">
         <div class="meter-label" style="margin-bottom:0.25rem;">
-          <span>Adversary Mutation</span>
+          <span>Scammer Adaptation</span>
           <span>m = ${state.mutationIntensity.toFixed(2)}</span>
         </div>
         <div class="meter-track" aria-hidden="true">
           <div class="meter-fill ${state.mutationIntensity >= 0.5 ? 'low' : ''}" style="width:${Math.round(state.mutationIntensity * 100)}%"></div>
-        </div>
-        <span style="display:block;font-size:0.73rem;color:var(--muted);margin-top:0.35rem;">
-          ${
-            state.mutationIntensity >= 0.6
-              ? 'High evasion: leetspeak & spacing active—Co-pilot is less reliable!'
-              : state.mutationIntensity >= 0.25
-                ? 'Adaptive: scammers reword urgency & links as your accuracy rises.'
-                : 'Baseline: rises when recent accuracy > 80%, eases below 50%.'
-          }
-        </span>
-      </div>
-
-      <div class="controls-meta">
-        <label class="toggle-label">
-          <span>Per-message timer</span>
-          <input type="checkbox" id="timer-toggle" ${state.timerEnabled ? 'checked' : ''} />
-        </label>
-        <div>
-          <span style="display:block;color:var(--muted);margin-bottom:0.3rem;">AI Engine:</span>
-          <div class="engine-toggle" role="group" aria-label="AI inference engine">
-            <button
-              type="button"
-              class="btn-chip ${scorer.engine === 'wasm' ? 'active' : ''}"
-              data-engine="wasm"
-              aria-pressed="${scorer.engine === 'wasm' ? 'true' : 'false'}"
-            >
-              WASM
-            </button>
-            <button
-              type="button"
-              class="btn-chip ${scorer.engine === 'openvino' ? 'active' : ''}"
-              data-engine="openvino"
-              aria-pressed="${scorer.engine === 'openvino' ? 'true' : 'false'}"
-              ${scorer.localServer.available ? '' : 'disabled'}
-              title="${escapeHtml(scorer.localServer.reason)}"
-            >
-              OpenVINO
-            </button>
-          </div>
-        </div>
-        <div>
-          <span style="display:block;color:var(--muted);margin-bottom:0.3rem;">Jump Case (1–${LEVELS.length}):</span>
-          <div class="level-tabs">${levelButtons}</div>
         </div>
       </div>
     </aside>
@@ -584,6 +605,7 @@ function renderSidebar() {
 function renderPlayArea() {
   const level = LEVELS[state.levelIndex];
   const msg = state.currentMessage;
+  if (!msg) return '';
   const ch = CHANNEL_META[msg.channel] || CHANNEL_META.sms;
   const locked = Boolean(state.feedback);
 
@@ -593,10 +615,10 @@ function renderPlayArea() {
         <div class="timer-bar" aria-hidden="true">
           <div id="timer-fill" class="timer-bar-fill ${state.secondsLeft <= 6 ? 'urgent' : ''}" style="width:${Math.round((state.secondsLeft / level.secondsPerMessage) * 100)}%"></div>
         </div>
-        <span id="timer-label">${state.timerExpired ? '0s (no speed bonus)' : `${state.secondsLeft}s`}</span>
+        <span id="timer-label">${state.timerExpired ? '0s' : `${state.secondsLeft}s`}</span>
       </div>
     `
-    : `<span class="timer-wrap">Timer Off</span>`;
+    : '';
 
   const flagButtons = RED_FLAGS.map((flag, i) => {
     const active = state.selectedFlags.includes(flag);
@@ -618,14 +640,7 @@ function renderPlayArea() {
     locked || state.scanning || state.scansLeft <= 0 || state.modelStatus === 'error';
   const scanLabel = state.scanning
     ? 'Scanning...'
-    : `🔍 AI Co-pilot Scan (${state.scansLeft} left)`;
-
-  const latText =
-    state.latencyStats.count > 0
-      ? `Last (${scorer.engine === 'openvino' ? 'OV' : 'WASM'}): ${state.latencyStats.lastMs.toFixed(2)} ms · p50: ${state.latencyStats.p50Ms.toFixed(2)} ms`
-      : scorer.engine === 'openvino'
-        ? 'Local OpenVINO ready'
-        : 'Local WASM ready';
+    : `🔍 AI Scan (${state.scansLeft} left)`;
 
   let stampHtml = '';
   let feedbackHtml = '';
@@ -644,16 +659,22 @@ function renderPlayArea() {
           : '⚠️ FALSE ALARM';
     stampHtml = `<div class="stamp-row"><div class="verdict-stamp ${fb.verdictCorrect ? 'ok' : 'bad'} ${state.animateStamp ? 'animate-stamp' : ''}" aria-hidden="true">${stampText}</div></div>`;
 
+    const happyQuote = HAPPY_QUOTES[state.messageIndex % HAPPY_QUOTES.length];
+    const happyBlock = fb.verdictCorrect
+      ? renderHappyCitizenSvg(level.personaName, happyQuote, false)
+      : '';
+
     feedbackHtml = `
       <div class="feedback-card ${fb.outcome}" role="status" aria-live="polite">
+        ${happyBlock}
         <div class="feedback-head">
           <h3>${icon} ${escapeHtml(fb.headline)}</h3>
           <strong>${fb.pointsDelta >= 0 ? `+${fb.pointsDelta}` : fb.pointsDelta} pts</strong>
         </div>
         <p>${escapeHtml(fb.subtext)}</p>
         <p>
-          <strong>Actual class:</strong> ${escapeHtml(FAMILY_LABELS[msg.family] || msg.family)} ·
-          <strong>Key flags:</strong> ${escapeHtml(truthFlags)}
+          <strong>Type:</strong> ${escapeHtml(FAMILY_LABELS[msg.family] || msg.family)} ·
+          <strong>Flags:</strong> ${escapeHtml(truthFlags)}
         </p>
         <p style="color:var(--muted);">${escapeHtml(msg.reason)}</p>
         <button type="button" id="next-msg-btn" class="btn-primary">
@@ -664,19 +685,19 @@ function renderPlayArea() {
   }
 
   return `
-    <section class="panel" aria-label="Citizen smartphone inbox">
+    <section class="panel" aria-label="Citizen smartphone on Suraksha Desk">
       ${
         state.modelStatus === 'error'
           ? `<div class="alert-banner" role="alert">
               <div class="uth-row-between">
-                <span><strong>On-Device AI Co-pilot unavailable:</strong> ${escapeHtml(state.modelError || 'The local model failed to load.')} All 5 levels remain fully playable in manual mode.</span>
-                <button type="button" id="retry-ai-btn" class="btn-chip">↻ Retry AI Load</button>
+                <span><strong>AI Scanner unavailable:</strong> ${escapeHtml(state.modelError || 'Local model failed to load.')} Manual play still works.</span>
+                <button type="button" id="retry-ai-btn" class="btn-chip">↻ Retry</button>
               </div>
             </div>`
           : ''
       }
       <div class="inbox-top">
-        <strong>📥 Incoming Alert ${state.messageIndex + 1} of ${level.roundSize}</strong>
+        <strong>📥 Alert ${state.messageIndex + 1} of ${level.roundSize}</strong>
         ${timerHtml}
       </div>
 
@@ -700,14 +721,13 @@ function renderPlayArea() {
             <button type="button" id="scan-btn" class="btn-scan" ${scanDisabled ? 'disabled' : ''}>
               ${scanLabel} <span class="key-hint">A</span>
             </button>
-            <span class="latency-text">${latText}</span>
           </div>
           ${renderScanPanel()}
         </div>
       </article>
 
       <div class="flags-section">
-        <p class="flags-title">Optional bonus — tag up to 2 red flags (keys 1–6):</p>
+        <p class="flags-title">Bonus — tag up to 2 red flags (keys 1–6):</p>
         <div class="flags-grid">${flagButtons}</div>
       </div>
 
@@ -735,17 +755,19 @@ function renderLevelEnd() {
   const survived = state.savings > 0;
   const hasNext = state.levelIndex + 1 < LEVELS.length;
 
+  const celebrationHtml = survived
+    ? renderHappyCitizenSvg(
+        level.personaName,
+        `Thank you so much, Arjun! My ${formatRupees(state.savings)} savings are completely safe!`,
+        true,
+      )
+    : '';
+
   return `
     <section class="panel summary-card" aria-label="Case summary">
       <span class="level-tag">Case 0${level.id} Complete</span>
-      <h2>${survived ? `🛡️ ${escapeHtml(level.personaName)} Protected!` : `💸 ${escapeHtml(level.personaName)}'s Savings Hit ₹0`}</h2>
-      <p style="color:var(--muted);">
-        ${
-          survived
-            ? `You defended ${escapeHtml(level.personaName)} with ${formatRupees(state.savings)} remaining.`
-            : 'Too many scams slipped through. Replay this case or review the Learn Card below.'
-        }
-      </p>
+      <h2>${survived ? `🎉 Case Solved — ${escapeHtml(level.personaName)} Protected!` : `💸 ${escapeHtml(level.personaName)}'s Savings Hit ₹0`}</h2>
+      ${celebrationHtml}
 
       <div class="summary-grid">
         <div class="stat-box">
@@ -754,7 +776,7 @@ function renderLevelEnd() {
         </div>
         <div class="stat-box">
           <span class="val">${state.score}</span>
-          <span class="lbl">Total Score</span>
+          <span class="lbl">Shift Score</span>
         </div>
         <div class="stat-box">
           <span class="val">${missedScams}</span>
@@ -772,14 +794,14 @@ function renderLevelEnd() {
         ${
           hasNext
             ? `<button type="button" id="next-level-btn" class="btn-primary">Next Case: Level ${level.id + 1} →</button>`
-            : `<button type="button" id="view-report-btn" class="btn-primary">View Skill Report →</button>`
+            : `<button type="button" id="view-report-btn" class="btn-primary">View Final Skill Report →</button>`
         }
         <button type="button" id="replay-level-btn" class="btn-chip" style="padding:0.65rem 1rem;font-size:0.9rem;">
           Replay Case 0${level.id}
         </button>
         ${
           hasNext
-            ? `<button type="button" id="view-report-btn" class="btn-chip" style="padding:0.65rem 1rem;font-size:0.9rem;">View Skill Report</button>`
+            ? `<button type="button" id="view-report-btn" class="btn-chip" style="padding:0.65rem 1rem;font-size:0.9rem;">Skill Report</button>`
             : ''
         }
       </div>
@@ -803,28 +825,49 @@ function bindEvents() {
     }
   });
 
-  document.getElementById('mute-btn')?.addEventListener('click', () => {
-    state.soundMuted = !state.soundMuted;
+  document.getElementById('open-settings-btn')?.addEventListener('click', () => {
+    state.showSettings = !state.showSettings;
+    render();
+  });
+
+  document.getElementById('close-settings-btn')?.addEventListener('click', () => {
+    state.showSettings = false;
+    render();
+  });
+
+  document.getElementById('settings-backdrop')?.addEventListener('click', (e) => {
+    if (e.target.id === 'settings-backdrop') {
+      state.showSettings = false;
+      render();
+    }
+  });
+
+  document.getElementById('sfx-toggle')?.addEventListener('change', (e) => {
+    state.soundMuted = !e.target.checked;
     setMuted(state.soundMuted);
     render();
   });
 
-  document.getElementById('start-shift-btn')?.addEventListener('click', () => startLevel(0));
-  document.querySelectorAll('[data-start-level]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      startLevel(Number(btn.getAttribute('data-start-level')));
-    });
-  });
-
-  document.getElementById('toggle-uth-btn')?.addEventListener('click', () => {
-    state.showUnderHood = !state.showUnderHood;
+  document.getElementById('timer-toggle')?.addEventListener('change', (e) => {
+    state.timerEnabled = e.target.checked;
+    if (state.timerEnabled && state.screen === 'play') {
+      startTimer();
+    } else {
+      stopTimer();
+    }
     render();
   });
 
-  document.getElementById('close-uth-btn')?.addEventListener('click', () => {
-    state.showUnderHood = false;
+  document.getElementById('settings-report-btn')?.addEventListener('click', () => {
+    stopTimer();
+    state.showSettings = false;
+    state.screen = 'skill_report';
     render();
   });
+
+  document.getElementById('start-shift-btn')?.addEventListener('click', startIntro);
+  document.getElementById('intro-next-btn')?.addEventListener('click', advanceIntro);
+  document.getElementById('intro-skip-btn')?.addEventListener('click', () => startLevel(0));
 
   document.querySelectorAll('[data-engine]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -843,16 +886,6 @@ function bindEvents() {
       state.modelError = null;
     }
     state.latencyStats = scorer.getLatencyStats(scorer.engine);
-    render();
-  });
-
-  document.getElementById('timer-toggle')?.addEventListener('change', (e) => {
-    state.timerEnabled = e.target.checked;
-    if (state.timerEnabled) {
-      startTimer();
-    } else {
-      stopTimer();
-    }
     render();
   });
 
@@ -911,21 +944,25 @@ function bindEvents() {
 
 function render() {
   const root = document.getElementById('app');
-  const uthHtml =
-    state.showUnderHood && state.screen !== 'skill_report'
-      ? renderUnderTheHoodPanel({
-          scorer,
-          benchmarks: state.benchmarks,
-          benchmarksError: state.benchmarksError,
-        })
-      : '';
+  const modalHtml = renderSettingsModal();
 
   if (state.screen === 'title') {
     root.innerHTML = `
-      <a class="skip-link" href="#main-desk">Skip to Suraksha Desk</a>
+      <a class="skip-link" href="#main-desk">Skip to Game</a>
       ${renderTopbar()}
-      ${uthHtml}
       <main id="main-desk">${renderTitleScreen()}</main>
+      ${modalHtml}
+    `;
+    bindEvents();
+    return;
+  }
+
+  if (state.screen === 'intro') {
+    root.innerHTML = `
+      <a class="skip-link" href="#main-desk">Skip to Story</a>
+      ${renderTopbar()}
+      <main id="main-desk">${renderIntroCutscene()}</main>
+      ${modalHtml}
     `;
     bindEvents();
     return;
@@ -951,15 +988,14 @@ function render() {
   root.innerHTML = `
     <a class="skip-link" href="#main-desk">Skip to Suraksha Desk</a>
     ${renderTopbar()}
-    ${uthHtml}
     ${state.screen !== 'skill_report' ? renderHudStrip() : ''}
     <main id="main-desk" class="desk-grid">
       ${renderSidebar()}
       <div>${mainBody}</div>
     </main>
+    ${modalHtml}
   `;
   bindEvents();
-  // Reset one-shot animations so flag/mute/panel toggles never replay them
   state.animateNewMsg = false;
   state.animateStamp = false;
   state.lastHitShake = false;
@@ -968,16 +1004,23 @@ function render() {
 window.addEventListener('keydown', (e) => {
   if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
 
-  if (e.key === 'Escape' && state.showUnderHood) {
+  if (e.key === 'Escape' && state.showSettings) {
     e.preventDefault();
-    state.showUnderHood = false;
+    state.showSettings = false;
     render();
     return;
   }
+  if (state.showSettings) return;
 
-  if (state.screen === 'title' && e.key === 'Enter') {
+  if (state.screen === 'title' && (e.key === 'Enter' || e.key === ' ')) {
     e.preventDefault();
-    startLevel(0);
+    startIntro();
+    return;
+  }
+
+  if (state.screen === 'intro' && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    advanceIntro();
     return;
   }
 
@@ -1018,7 +1061,6 @@ async function boot() {
       render();
     });
 
-  // 1. Probe local OpenVINO first (fast on localhost; instant no-op on hosted builds)
   await scorer.probeLocalOpenVino();
 
   if (scorer.localServer.available) {
@@ -1030,12 +1072,10 @@ async function boot() {
       state.latencyStats = scorer.getLatencyStats('openvino');
     }
     render();
-    // Preload WASM silently in background so switching engines or fallback is instant
     scorer.init().catch(() => {});
     return;
   }
 
-  // 2. Otherwise initialize Browser WASM (hosted build or local without server/app.py)
   try {
     await scorer.init();
     state.modelStatus = 'ready';
