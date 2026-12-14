@@ -1,5 +1,5 @@
 {
-  "measured_at_utc": "2026-12-14T17:43:56Z",
+  "measured_at_utc": "2026-12-14T17:46:35Z",
   "machine_label": "Measured on developer laptop (Intel CPU)",
   "hardware": {
     "cpu_name_openvino": "Intel(R) Core(TM) i7-8550U CPU @ 1.80GHz",
@@ -35,69 +35,69 @@
       "onnxruntime_cpu": {
         "warmup": 50,
         "reps": 400,
-        "p50_ms": 0.0867,
-        "p95_ms": 0.2107,
-        "mean_ms": 0.1157,
-        "throughput_p50_msgs_per_sec": 11534.0,
-        "throughput_mean_msgs_per_sec": 8644.3
+        "p50_ms": 0.0826,
+        "p95_ms": 0.0974,
+        "mean_ms": 0.0879,
+        "throughput_p50_msgs_per_sec": 12106.5,
+        "throughput_mean_msgs_per_sec": 11380.4
       },
       "openvino_cpu": {
         "warmup": 50,
         "reps": 400,
-        "p50_ms": 0.3741,
-        "p95_ms": 0.7116,
-        "mean_ms": 0.4612,
-        "throughput_p50_msgs_per_sec": 2672.7,
-        "throughput_mean_msgs_per_sec": 2168.5
+        "p50_ms": 0.3689,
+        "p95_ms": 0.597,
+        "mean_ms": 0.4085,
+        "throughput_p50_msgs_per_sec": 2711.1,
+        "throughput_mean_msgs_per_sec": 2447.9
       },
-      "openvino_speedup_p50": 0.23,
-      "openvino_speedup_mean": 0.25
+      "openvino_speedup_p50": 0.22,
+      "openvino_speedup_mean": 0.22
     },
     {
       "batch_size": 8,
       "onnxruntime_cpu": {
         "warmup": 40,
         "reps": 300,
-        "p50_ms": 0.1217,
-        "p95_ms": 0.1724,
-        "mean_ms": 0.1727,
-        "throughput_p50_msgs_per_sec": 65735.4,
-        "throughput_mean_msgs_per_sec": 46310.4
+        "p50_ms": 0.1203,
+        "p95_ms": 0.179,
+        "mean_ms": 0.1444,
+        "throughput_p50_msgs_per_sec": 66472.8,
+        "throughput_mean_msgs_per_sec": 55400.8
       },
       "openvino_cpu": {
         "warmup": 40,
         "reps": 300,
-        "p50_ms": 1.0911,
-        "p95_ms": 1.6552,
-        "mean_ms": 1.1839,
-        "throughput_p50_msgs_per_sec": 7331.7,
-        "throughput_mean_msgs_per_sec": 6757.4
+        "p50_ms": 1.0802,
+        "p95_ms": 1.2134,
+        "mean_ms": 1.09,
+        "throughput_p50_msgs_per_sec": 7405.7,
+        "throughput_mean_msgs_per_sec": 7339.5
       },
       "openvino_speedup_p50": 0.11,
-      "openvino_speedup_mean": 0.15
+      "openvino_speedup_mean": 0.13
     },
     {
       "batch_size": 32,
       "onnxruntime_cpu": {
         "warmup": 30,
         "reps": 200,
-        "p50_ms": 0.2772,
-        "p95_ms": 1.0506,
-        "mean_ms": 0.7081,
-        "throughput_p50_msgs_per_sec": 115440.1,
-        "throughput_mean_msgs_per_sec": 45192.7
+        "p50_ms": 0.266,
+        "p95_ms": 0.5308,
+        "mean_ms": 0.3459,
+        "throughput_p50_msgs_per_sec": 120300.8,
+        "throughput_mean_msgs_per_sec": 92520.3
       },
       "openvino_cpu": {
         "warmup": 30,
         "reps": 200,
-        "p50_ms": 1.3696,
-        "p95_ms": 3.6913,
-        "mean_ms": 1.8283,
-        "throughput_p50_msgs_per_sec": 23364.5,
-        "throughput_mean_msgs_per_sec": 17502.6
+        "p50_ms": 1.3317,
+        "p95_ms": 3.0811,
+        "mean_ms": 1.607,
+        "throughput_p50_msgs_per_sec": 24029.4,
+        "throughput_mean_msgs_per_sec": 19913.3
       },
       "openvino_speedup_p50": 0.2,
-      "openvino_speedup_mean": 0.39
+      "openvino_speedup_mean": 0.22
     }
   ],
   "honest_summary": "Measured on this machine: OpenVINO CPU was NOT faster than ONNX Runtime CPU on p50 latency for this small 2-layer dynamic-batch MLP (dispatch overhead dominates tiny MatMuls), though both run in ~0.1\u20131.5 ms per batch on Intel CPU."

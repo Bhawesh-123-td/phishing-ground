@@ -8,8 +8,10 @@ import {
   recordFamilyOutcome,
 } from './game/sampler.js';
 import { evaluateAnswer, formatRupees } from './game/scoring.js';
+import { mutateMessage, updateMutationIntensity } from './game/mutator.js';
 import { OnDeviceScorer } from './ai/scorer.js';
 import { loadBenchmarksJson, renderUnderTheHoodPanel } from './ui/under_the_hood.js';
+import { renderLearnCard, renderSkillReportScreen } from './ui/skill_report.js';
 
 const CHANNEL_META = {
   sms: { icon: '💬', label: 'SMS' },
@@ -20,7 +22,7 @@ const CHANNEL_META = {
 const scorer = new OnDeviceScorer();
 
 const state = {
-  screen: 'play', // 'play' | 'level_end'
+  screen: 'play', // 'play' | 'level_end' | 'skill_report'
   levelIndex: 0,
   score: 0,
   streak: 0,
@@ -30,6 +32,9 @@ const state = {
   timerExpired: false,
 
   familyStats: createFamilyStats(),
+  recentOutcomes: [],
+  mutationIntensity: LEVELS[0].baseMutation,
+  peakMutation: LEVELS[0].baseMutation,
   usedIds: new Set(),
   safeSlots: new Set(),
 
@@ -37,11 +42,15 @@ const state = {
   scansLeft: LEVELS[0].scanBudget,
   messageIndex: 0,
   currentMessage: null,
+  currentDisplayText: '',
+  currentMutations: [],
+  messageShownAt: 0,
   selectedFlags: [],
   scanOutput: null,
   scanning: false,
   feedback: null,
   roundHistory: [],
+  allHistory: [],
   samplerInfo: null,
 
   modelStatus: 'loading', // 'loading' | 'ready' | 'error'
@@ -114,6 +123,12 @@ function loadNextMessage() {
     familyStats: state.familyStats,
   });
   state.currentMessage = picked.message;
+  const mutated = mutateMessage(picked.message.text, state.mutationIntensity, {
+    isScam: picked.message.is_scam,
+  });
+  state.currentDisplayText = mutated.text;
+  state.currentMutations = mutated.applied;
+  state.messageShownAt = performance.now();
   state.samplerInfo = picked.distribution;
   state.selectedFlags = [];
   state.scanOutput = null;
@@ -131,6 +146,9 @@ function startLevel(idx) {
   state.scansLeft = level.scanBudget;
   state.messageIndex = 0;
   state.roundHistory = [];
+  state.mutationIntensity = Math.max(level.baseMutation, state.mutationIntensity * 0.85);
+  state.mutationIntensity = Math.round(state.mutationIntensity * 100) / 100;
+  state.peakMutation = Math.max(state.peakMutation, state.mutationIntensity);
   state.safeSlots = generateSafeSlots(level.roundSize, level.safeCount);
   loadNextMessage();
   render();
@@ -173,12 +191,25 @@ function submitVerdict(choice) {
     recordFamilyOutcome(state.familyStats, state.currentMessage.family, result.verdictCorrect);
   }
 
-  state.roundHistory.push({
+  state.recentOutcomes.push(result.verdictCorrect);
+  state.mutationIntensity = updateMutationIntensity(
+    state.mutationIntensity,
+    state.recentOutcomes,
+    5,
+  );
+  state.peakMutation = Math.max(state.peakMutation, state.mutationIntensity);
+
+  const entry = {
     message: state.currentMessage,
+    displayText: state.currentDisplayText,
+    mutationIntensity: state.mutationIntensity,
+    decisionMs: Math.max(0, performance.now() - state.messageShownAt),
     choice,
     selectedFlags: [...state.selectedFlags],
     result,
-  });
+  };
+  state.roundHistory.push(entry);
+  state.allHistory.push(entry);
   render();
 }
 
@@ -187,7 +218,8 @@ function advanceMessage() {
   const level = LEVELS[state.levelIndex];
   if (state.savings <= 0 || state.messageIndex + 1 >= level.roundSize) {
     stopTimer();
-    state.screen = 'level_end';
+    const isFinalLevel = state.levelIndex === LEVELS.length - 1;
+    state.screen = isFinalLevel ? 'skill_report' : 'level_end';
     render();
     return;
   }
@@ -207,7 +239,7 @@ async function runCoPilotScan() {
       await scorer.init();
       state.modelStatus = 'ready';
     }
-    const out = await scorer.explainWithOcclusion(state.currentMessage.text);
+    const out = await scorer.explainWithOcclusion(state.currentDisplayText);
     state.scansLeft -= 1;
     state.scanOutput = out;
     state.latencyStats = out.stats;
@@ -363,6 +395,25 @@ function renderSidebar() {
         </div>
       </div>
 
+      <div class="mutation-box" aria-label="Scammer AI adaptive mutation intensity">
+        <div class="meter-label" style="margin-bottom:0.25rem;">
+          <span>Scammer AI Mutation</span>
+          <span>m = ${state.mutationIntensity.toFixed(2)}</span>
+        </div>
+        <div class="meter-track" aria-hidden="true">
+          <div class="meter-fill ${state.mutationIntensity >= 0.5 ? 'low' : ''}" style="width:${Math.round(state.mutationIntensity * 100)}%"></div>
+        </div>
+        <span style="display:block;font-size:0.74rem;color:var(--muted);margin-top:0.35rem;">
+          ${
+            state.mutationIntensity >= 0.6
+              ? 'High evasion: leetspeak & spacing active—Co-pilot is less reliable!'
+              : state.mutationIntensity >= 0.25
+                ? 'Adaptive: scammers reword urgency & links as your accuracy rises.'
+                : 'Baseline: rises when recent accuracy > 80%, eases below 50%.'
+          }
+        </span>
+      </div>
+
       <div class="controls-meta">
         <label class="toggle-label">
           <span>Per-message timer</span>
@@ -392,7 +443,7 @@ function renderSidebar() {
           </div>
         </div>
         <div>
-          <span style="display:block;color:var(--muted);margin-bottom:0.35rem;">Switch Level (1–3):</span>
+          <span style="display:block;color:var(--muted);margin-bottom:0.35rem;">Switch Level (1–${LEVELS.length}):</span>
           <div class="level-tabs">${levelButtons}</div>
         </div>
       </div>
@@ -488,7 +539,7 @@ function renderPlayArea() {
           <span class="channel-badge">${ch.icon} ${ch.label}</span>
           <span class="sender-id">From: ${escapeHtml(msg.sender)}</span>
         </div>
-        <p class="msg-body">${renderHighlightedBody(msg.text, state.scanOutput)}</p>
+        <p class="msg-body">${renderHighlightedBody(state.currentDisplayText, state.scanOutput)}</p>
 
         <div class="copilot-bar">
           <button type="button" id="scan-btn" class="btn-scan" ${scanDisabled ? 'disabled' : ''}>
@@ -559,15 +610,22 @@ function renderLevelEnd() {
         </div>
       </div>
 
+      ${renderLearnCard(level)}
+
       <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:1rem;">
         ${
           hasNext
             ? `<button type="button" id="next-level-btn" class="btn-primary">Continue to Level ${level.id + 1} →</button>`
-            : `<button type="button" id="replay-all-btn" class="btn-primary">Play Again from Level 1 ↻</button>`
+            : `<button type="button" id="view-report-btn" class="btn-primary">View Skill Report →</button>`
         }
         <button type="button" id="replay-level-btn" class="btn-chip" style="padding:0.65rem 1rem;font-size:0.9rem;">
           Replay Level ${level.id}
         </button>
+        ${
+          hasNext
+            ? `<button type="button" id="view-report-btn" class="btn-chip" style="padding:0.65rem 1rem;font-size:0.9rem;">View Skill Report</button>`
+            : ''
+        }
       </div>
     </section>
   `;
@@ -628,29 +686,57 @@ function bindEvents() {
   document.getElementById('next-msg-btn')?.addEventListener('click', advanceMessage);
   document.getElementById('next-level-btn')?.addEventListener('click', () => startLevel(state.levelIndex + 1));
   document.getElementById('replay-level-btn')?.addEventListener('click', () => startLevel(state.levelIndex));
+  document.getElementById('view-report-btn')?.addEventListener('click', () => {
+    state.screen = 'skill_report';
+    render();
+  });
   document.getElementById('replay-all-btn')?.addEventListener('click', () => {
     state.score = 0;
     state.streak = 0;
+    state.bestStreak = 0;
+    state.allHistory = [];
+    state.recentOutcomes = [];
+    state.mutationIntensity = LEVELS[0].baseMutation;
+    state.peakMutation = LEVELS[0].baseMutation;
+    state.familyStats = createFamilyStats();
+    state.usedIds = new Set();
     startLevel(0);
   });
 }
 
 function render() {
   const root = document.getElementById('app');
-  const mainBody = state.screen === 'play' ? renderPlayArea() : renderLevelEnd();
-  const uthHtml = state.showUnderHood
-    ? renderUnderTheHoodPanel({
-        scorer,
-        benchmarks: state.benchmarks,
-        benchmarksError: state.benchmarksError,
-      })
-    : '';
+  let mainBody;
+  if (state.screen === 'play') {
+    mainBody = renderPlayArea();
+  } else if (state.screen === 'level_end') {
+    mainBody = renderLevelEnd();
+  } else {
+    mainBody = renderSkillReportScreen({
+      allHistory: state.allHistory,
+      score: state.score,
+      bestStreak: state.bestStreak,
+      mutationIntensity: state.peakMutation,
+      scorer,
+      benchmarks: state.benchmarks,
+      benchmarksError: state.benchmarksError,
+    });
+  }
+
+  const uthHtml =
+    state.showUnderHood && state.screen !== 'skill_report'
+      ? renderUnderTheHoodPanel({
+          scorer,
+          benchmarks: state.benchmarks,
+          benchmarksError: state.benchmarksError,
+        })
+      : '';
   root.innerHTML = `
     ${renderTopbar()}
     ${uthHtml}
     <main class="desk-grid">
       ${renderSidebar()}
-      ${mainBody}
+      <div>${mainBody}</div>
     </main>
   `;
   bindEvents();

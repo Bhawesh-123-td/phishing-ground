@@ -18,6 +18,8 @@ import {
   recordFamilyOutcome,
 } from '../src/game/sampler.js';
 import { evaluateAnswer } from '../src/game/scoring.js';
+import { createSeededRng, mutateMessage, updateMutationIntensity } from '../src/game/mutator.js';
+import { computeSkillMetrics } from '../src/ui/skill_report.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -122,6 +124,45 @@ if (falseAlarm.outcome !== 'false_alarm' || falseAlarm.savingsDelta !== -lv1.fal
   throw new Error(`False alarm evaluation failed: ${JSON.stringify(falseAlarm)}`);
 }
 
+// Verify all 5 levels and learn cards exist
+if (LEVELS.length !== 5) {
+  throw new Error(`Expected 5 levels, got ${LEVELS.length}`);
+}
+for (const lv of LEVELS) {
+  if (!lv.learnCard || lv.learnCard.tips.length !== 3) {
+    throw new Error(`Level ${lv.id} missing 3-tip learnCard`);
+  }
+}
+
+// Verify mutation engine rises above 80% accuracy and falls below 50%
+const mUp = updateMutationIntensity(0.2, [true, true, true, true, true], 5);
+const mDown = updateMutationIntensity(0.5, [false, false, false, true, false], 5);
+if (!(mUp > 0.2) || !(mDown < 0.5)) {
+  throw new Error(`Unexpected mutation intensity updates: mUp=${mUp}, mDown=${mDown}`);
+}
+
+const mutSample = mutateMessage(
+  'URGENT ApnaBank KYC expires today! Verify at http://verify-kyc.example.invalid/login',
+  1.0,
+  { isScam: true, rng: createSeededRng(123) },
+);
+if (mutSample.text === 'URGENT ApnaBank KYC expires today! Verify at http://verify-kyc.example.invalid/login') {
+  throw new Error('Expected m=1.0 mutation to alter scam text');
+}
+const mutSafe = mutateMessage('Never share OTP with anyone.', 1.0, { isScam: false });
+if (mutSafe.text !== 'Never share OTP with anyone.') {
+  throw new Error('Safe messages must never be mutated');
+}
+
+// Verify Skill Report metrics computation
+const skill = computeSkillMetrics([
+  { message: sampleScam, decisionMs: 3000, result: { verdictCorrect: true, outcome: 'correct', matchedFlags: sampleScam.flags.slice(0, 1) } },
+  { message: sampleSafe, decisionMs: 5000, result: { verdictCorrect: false, outcome: 'false_alarm', matchedFlags: [] } },
+]);
+if (skill.total !== 2 || skill.fpr !== 1 || Math.abs(skill.avgDecisionSec - 4) > 1e-6) {
+  throw new Error(`Unexpected skill metrics: ${JSON.stringify(skill)}`);
+}
+
 // Check frontend source files for zero external http(s) CDN URLs (loopback 127.0.0.1 allowed for optional local OpenVINO)
 const uiFiles = [
   'index.html',
@@ -130,6 +171,9 @@ const uiFiles = [
   'src/ai/scorer.js',
   'src/ai/features.js',
   'src/ui/under_the_hood.js',
+  'src/ui/skill_report.js',
+  'src/game/mutator.js',
+  'src/game/levels.js',
 ];
 for (const rel of uiFiles) {
   const content = fs.readFileSync(path.join(root, rel), 'utf-8');

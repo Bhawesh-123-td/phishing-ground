@@ -755,3 +755,77 @@ input:focus-visible,
   font-size: 0.82rem;
   color: var(--text);
 }
+
+/* Mutation Meter, Learn Card & Skill Report */
+.mutation-box {
+  margin-top: 0.85rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.65rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.mutation-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+}
+
+.learn-card {
+  margin-top: 1rem;
+  padding: 0.95rem 1rem;
+  border-radius: 0.8rem;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.learn-head h3 {
+  margin: 0.2rem 0 0.45rem;
+  font-size: 1rem;
+}
+
+.learn-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  color: var(--text);
+}
+
+.learn-list li + li {
+  margin-top: 0.4rem;
+}
+
+.fam-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+
+.fam-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  margin-bottom: 0.25rem;
+}
+
+.weakest-box {
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background: var(--warn-bg);
+}
+
+.weakest-box h4 {
+  margin: 0 0 0.35rem;
+  font-size: 0.92rem;
+  color: #fde68a;
+}
+
+.weakest-box p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text);
+}

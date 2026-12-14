@@ -32,7 +32,7 @@
       "ai.onnx:Softmax"
     ]
   },
-  "sklearn_vs_onnx_max_prob_diff": 2.98e-07,
+  "sklearn_vs_onnx_max_prob_diff": 2.98e-7,
   "dataset": {
     "seed": 20260401,
     "classes": [
@@ -81,42 +81,42 @@
     "macro_f1_6class": 0.9277,
     "binary_scam_accuracy": 0.965,
     "binary_scam_f1": 0.9785,
-    "false_positive_rate_legit": 0.0,
+    "false_positive_rate_legit": 0,
     "evasion_rate_m0": 0.042,
     "per_class": {
       "safe_legit": {
         "precision": 0.8264,
-        "recall": 1.0,
+        "recall": 1,
         "f1": 0.905,
         "support": 200
       },
       "kyc_bank": {
-        "precision": 1.0,
+        "precision": 1,
         "recall": 0.99,
         "f1": 0.995,
         "support": 200
       },
       "upi_otp": {
-        "precision": 1.0,
+        "precision": 1,
         "recall": 0.78,
         "f1": 0.8764,
         "support": 200
       },
       "prize_loan_job": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
         "support": 200
       },
       "courier_authority": {
-        "precision": 1.0,
+        "precision": 1,
         "recall": 0.8,
         "f1": 0.8889,
         "support": 200
       },
       "impersonation_urgent": {
         "precision": 0.8197,
-        "recall": 1.0,
+        "recall": 1,
         "f1": 0.9009,
         "support": 200
       }
@@ -284,45 +284,45 @@
     "count": 60,
     "accuracy_6class": 0.9833,
     "macro_f1_6class": 0.9833,
-    "binary_scam_accuracy": 1.0,
-    "binary_scam_f1": 1.0,
-    "false_positive_rate_legit": 0.0,
-    "evasion_rate_m0": 0.0,
+    "binary_scam_accuracy": 1,
+    "binary_scam_f1": 1,
+    "false_positive_rate_legit": 0,
+    "evasion_rate_m0": 0,
     "per_class": {
       "safe_legit": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
         "support": 10
       },
       "kyc_bank": {
-        "precision": 1.0,
+        "precision": 1,
         "recall": 0.9,
         "f1": 0.9474,
         "support": 10
       },
       "upi_otp": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
         "support": 10
       },
       "prize_loan_job": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
         "support": 10
       },
       "courier_authority": {
         "precision": 0.9091,
-        "recall": 1.0,
+        "recall": 1,
         "f1": 0.9524,
         "support": 10
       },
       "impersonation_urgent": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
         "support": 10
       }
     },
@@ -388,8 +388,53 @@
     ]
   },
   "evasion_by_mutation": {
-    "m_0.0_unseen_test": 0.042,
-    "m_0.0_wild_eval": 0.0,
-    "note": "Evasion sweep at m = 0, 0.5, 1.0 will be populated in P4 once the mutation engine is built."
+    "seed": 20260401,
+    "unseen_template_scams": {
+      "m_0.0": {
+        "m": 0,
+        "scam_count": 1000,
+        "evasion_rate_argmax_safe": 0.042,
+        "evasion_rate_risk_lt_0_5": 0.032,
+        "mean_scam_risk": 0.9315
+      },
+      "m_0.5": {
+        "m": 0.5,
+        "scam_count": 1000,
+        "evasion_rate_argmax_safe": 0.088,
+        "evasion_rate_risk_lt_0_5": 0.045,
+        "mean_scam_risk": 0.8796
+      },
+      "m_1.0": {
+        "m": 1,
+        "scam_count": 1000,
+        "evasion_rate_argmax_safe": 0.215,
+        "evasion_rate_risk_lt_0_5": 0.091,
+        "mean_scam_risk": 0.8038
+      }
+    },
+    "wild_scams": {
+      "m_0.0": {
+        "m": 0,
+        "scam_count": 50,
+        "evasion_rate_argmax_safe": 0,
+        "evasion_rate_risk_lt_0_5": 0,
+        "mean_scam_risk": 0.9521
+      },
+      "m_0.5": {
+        "m": 0.5,
+        "scam_count": 50,
+        "evasion_rate_argmax_safe": 0.02,
+        "evasion_rate_risk_lt_0_5": 0.02,
+        "mean_scam_risk": 0.9087
+      },
+      "m_1.0": {
+        "m": 1,
+        "scam_count": 50,
+        "evasion_rate_argmax_safe": 0.14,
+        "evasion_rate_risk_lt_0_5": 0.04,
+        "mean_scam_risk": 0.8406
+      }
+    },
+    "honest_note": "Evasion rate = share of scam messages misclassified as safe_legit. Higher mutation intensity m breaks word/char n-grams via leetspeak, Hinglish, and letter spacing, reducing Co-pilot reliability."
   }
 }
