@@ -2,7 +2,7 @@
 
 **Game for Good 2026 (CMRIT AI&DS x Intel) — Track 3: Humanity XP**
 
-> **Live Demo:** `[Add your deployed Netlify / GitHub Pages URL here]`  
+> **Live Demo:** https://bhawesh-123-td.github.io/phishing-ground/  
 > **Privacy Guarantee:** 100% on-device AI. Messages are scored locally in your browser (ONNX Runtime Web WASM) or on your own `127.0.0.1` OpenVINO server—**never sent to any external server**.
 
 ---
