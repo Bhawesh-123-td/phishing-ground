@@ -1023,6 +1023,7 @@ input:focus-visible,
   z-index: 5;
   width: 100%;
   height: calc(100vh - 44px);
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
@@ -1111,7 +1112,7 @@ input:focus-visible,
 }
 
 .hit-laptop .hit-label {
-  top: 0.6rem;
+  top: clamp(2.6rem, 11%, 3.6rem);
   left: 50%;
   transform: translateX(-50%);
 }
@@ -1632,11 +1633,12 @@ input:focus-visible,
 /* Responsive Fallback for Narrow/Tablet/Mobile Screens so desk objects & inspector never crop or overlap */
 @media (max-width: 900px) {
   .desk-stage-area {
-    padding: 0.75rem 0.75rem 7.5rem;
+    padding: 0.75rem 0.75rem 1.5rem;
     display: flex;
     flex-direction: column;
     gap: 0.65rem;
   }
+  .desk-hits-plane,
   .desk-hit {
     display: none;
   }
@@ -1664,7 +1666,8 @@ input:focus-visible,
     color: #fef3c7;
   }
   .desk-inspector,
-  .ai-holo-card {
+  .ai-holo-card,
+  .char-reaction-dock {
     position: relative;
     top: auto;
     left: auto;
@@ -1674,10 +1677,6 @@ input:focus-visible,
     width: 100%;
     max-width: 620px;
     margin: 0 auto;
-  }
-  .char-reaction-dock {
-    right: 0.75rem;
-    bottom: 0.6rem;
   }
 }
 
