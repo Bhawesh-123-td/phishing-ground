@@ -160,3 +160,28 @@ export function playPhoneBuzz() {
 export function playKeyTap() {
   tone(1150, 0.022, 'triangle', 0.04, 0);
 }
+
+export function playIntroCue() {
+  tone(1400, 0.024, 'square', 0.038, 0);
+  tone(65, 1.35, 'sine', 0.07, 0.03);
+  tone(130, 1.15, 'triangle', 0.035, 0.08);
+}
+
+export function playThreatPulse() {
+  tone(440, 0.09, 'sawtooth', 0.025, 0);
+  tone(311.13, 0.14, 'sine', 0.045, 0.07);
+}
+
+export function playAiPowerUp() {
+  tone(330, 0.1, 'triangle', 0.045, 0);
+  tone(493.88, 0.1, 'triangle', 0.05, 0.07);
+  tone(659.25, 0.12, 'sine', 0.055, 0.14);
+  tone(880, 0.22, 'sine', 0.06, 0.21);
+}
+
+export function playTitleReveal() {
+  tone(98, 1.45, 'sine', 0.065, 0);
+  tone(146.83, 1.35, 'triangle', 0.04, 0.04);
+  tone(196, 1.25, 'sine', 0.035, 0.08);
+  tone(293.66, 1.1, 'sine', 0.03, 0.14);
+}

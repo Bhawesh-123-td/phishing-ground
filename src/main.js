@@ -12,6 +12,7 @@ import { mutateMessage, updateMutationIntensity } from './game/mutator.js';
 import {
   isMuted,
   playCorrect,
+  playIntroCue,
   playKeyTap,
   playLampClick,
   playLevelClear,
@@ -29,10 +30,10 @@ import { loadBenchmarksJson, renderUnderTheHoodPanel } from './ui/under_the_hood
 import { renderLearnCard, renderSkillReportScreen } from './ui/skill_report.js';
 import { renderHappyCitizenSvg } from './ui/desk_art.js';
 import {
-  CINEMATIC_SHOT_COUNT,
-  renderCinematicHtml,
+  hasSeenIntro,
+  mountCinematicStage,
+  renderBlackScreenHtml,
   resolveAssetUrl,
-  startCinematicLoop,
   stopCinematicLoop,
 } from './ui/cinematic.js';
 
@@ -76,6 +77,7 @@ const state = {
   lastHitShake: false,
   animateNewMsg: false,
   animateStamp: false,
+  deskJustEntered: false,
   analystLine: 'Click the Laptop on the desk to open the incoming alert, or click the Lamp for Settings.',
 
   familyStats: createFamilyStats(),
@@ -280,36 +282,53 @@ function handleLaptopClick() {
   render();
 }
 
-function beginFromBlackScreen() {
+let introStarting = false;
+
+function launchCinematicIntro() {
   stopCinematicLoop();
   stopTimer();
-  playLampClick();
   startAmbient();
   state.paused = false;
   state.showSettings = false;
   state.showDossier = false;
   state.screen = 'intro';
-  state.introStep = 0;
-  render();
-  startCinematicLoop(0, advanceIntro);
+  const root = document.getElementById('app');
+  if (!root) return;
+  mountCinematicStage(root, {
+    initialStance: state.chosenStance,
+    getMuted: () => state.soundMuted,
+    onMuteToggle: () => {
+      state.soundMuted = !state.soundMuted;
+      setMuted(state.soundMuted);
+    },
+    onStanceChosen: (stance) => {
+      state.chosenStance = stance;
+    },
+    onComplete: () => {
+      introStarting = false;
+      state.deskJustEntered = true;
+      startLevel(0);
+    },
+  });
 }
 
-function advanceIntro() {
-  if (state.screen !== 'intro') return;
-  if (state.introStep + 1 < CINEMATIC_SHOT_COUNT) {
-    state.introStep += 1;
-    render();
-    startCinematicLoop(state.introStep, advanceIntro);
+function beginFromBlackScreen() {
+  if (introStarting) return;
+  introStarting = true;
+  playIntroCue();
+  startAmbient();
+
+  const blackEl = document.getElementById('black-entry');
+  if (blackEl) {
+    blackEl.classList.add('leaving');
+    window.setTimeout(() => {
+      introStarting = false;
+      launchCinematicIntro();
+    }, 260);
   } else {
-    stopCinematicLoop();
-    startLevel(0);
+    introStarting = false;
+    launchCinematicIntro();
   }
-}
-
-function chooseIntroStance(stance) {
-  state.chosenStance = stance;
-  playKeyTap();
-  advanceIntro();
 }
 
 function startLevel(idx) {
@@ -523,14 +542,7 @@ function renderHighlightedBody(text, scanOutput) {
 }
 
 function renderBlackScreen() {
-  return `
-    <div class="black-screen" id="black-entry" role="button" tabindex="0" aria-label="Click to start Phishing Ground">
-      <div style="text-align:center;">
-        <button type="button" id="black-start-btn" class="black-cta">CLICK TO START</button>
-        <p class="black-sub">Phishing Ground · Cipher Desk</p>
-      </div>
-    </div>
-  `;
+  return renderBlackScreenHtml(hasSeenIntro(), state.soundMuted);
 }
 
 function renderSlimTopbar() {
@@ -1099,20 +1111,14 @@ function renderPauseModal() {
 }
 
 function bindEvents() {
-  // Black screen -> immediate cinematic intro
+  // Black screen -> immediate cinematic intro (+ corner audio mute)
+  document.getElementById('black-mute-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.soundMuted = !state.soundMuted;
+    setMuted(state.soundMuted);
+    render();
+  });
   document.getElementById('black-entry')?.addEventListener('click', beginFromBlackScreen);
-
-  // Telltale Cinematic Intro
-  document.querySelectorAll('[data-stance]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      chooseIntroStance(btn.getAttribute('data-stance'));
-    });
-  });
-  document.getElementById('cine-next-btn')?.addEventListener('click', advanceIntro);
-  document.getElementById('cine-skip-btn')?.addEventListener('click', () => {
-    stopCinematicLoop();
-    startLevel(0);
-  });
 
   // Topbar controls
   document.getElementById('hud-sound-btn')?.addEventListener('click', () => {
@@ -1189,7 +1195,7 @@ function bindEvents() {
   document.getElementById('pause-restart-btn')?.addEventListener('click', () => {
     startLevel(state.levelIndex);
   });
-  document.getElementById('pause-intro-btn')?.addEventListener('click', beginFromBlackScreen);
+  document.getElementById('pause-intro-btn')?.addEventListener('click', launchCinematicIntro);
 
   // Settings modal
   document.getElementById('close-settings-btn')?.addEventListener('click', () => {
@@ -1222,7 +1228,7 @@ function bindEvents() {
     state.screen = 'skill_report';
     render();
   });
-  document.getElementById('settings-intro-btn')?.addEventListener('click', beginFromBlackScreen);
+  document.getElementById('settings-intro-btn')?.addEventListener('click', launchCinematicIntro);
 
   document.querySelectorAll('[data-engine]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1297,8 +1303,9 @@ function render() {
   }
 
   if (state.screen === 'intro') {
-    root.innerHTML = renderCinematicHtml(state.introStep, state.chosenStance);
-    bindEvents();
+    if (!document.getElementById('cine-stage')) {
+      launchCinematicIntro();
+    }
     return;
   }
 
@@ -1322,7 +1329,7 @@ function render() {
   }
 
   root.innerHTML = `
-    <div class="desk-world">
+    <div class="desk-world ${state.deskJustEntered ? 'desk-enter' : ''}">
       <div class="desk-world-bg" style="background-image:url('${deskUrl}')" aria-hidden="true"></div>
       <div class="desk-light-overlay" aria-hidden="true"></div>
       <a class="skip-link" href="#desk-stage">Skip to Desk</a>
@@ -1335,6 +1342,7 @@ function render() {
   `;
 
   bindEvents();
+  state.deskJustEntered = false;
   state.animateNewMsg = false;
   state.animateStamp = false;
   state.lastHitShake = false;
@@ -1365,37 +1373,21 @@ window.addEventListener('keydown', (e) => {
   }
   if (state.showSettings || state.showDossier) return;
 
-  if (state.screen === 'black' && (e.key === 'Enter' || e.key === ' ')) {
-    e.preventDefault();
-    beginFromBlackScreen();
+  if (state.screen === 'black') {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      beginFromBlackScreen();
+    } else if (e.key.toLowerCase() === 'm') {
+      e.preventDefault();
+      state.soundMuted = !state.soundMuted;
+      setMuted(state.soundMuted);
+      render();
+    }
     return;
   }
 
-  if (state.screen === 'intro') {
-    if (state.introStep === 2) {
-      if (e.key === '1') {
-        e.preventDefault();
-        chooseIntroStance('instinct');
-      } else if (e.key === '2') {
-        e.preventDefault();
-        chooseIntroStance('hybrid');
-      } else if (e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        stopCinematicLoop();
-        startLevel(0);
-      }
-      return;
-    }
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      advanceIntro();
-    } else if (e.key.toLowerCase() === 's') {
-      e.preventDefault();
-      stopCinematicLoop();
-      startLevel(0);
-    }
-    return;
-  }
+  // Persistent cinematic stage manages its own keydown listener while active
+  if (state.screen === 'intro') return;
 
   if (state.screen !== 'play') return;
 
@@ -1469,7 +1461,7 @@ async function boot() {
     } catch {
       state.latencyStats = scorer.getLatencyStats('openvino');
     }
-    if (state.screen !== 'black') render();
+    if (state.screen !== 'black' && state.screen !== 'intro') render();
     scorer.init().catch(() => {});
     return;
   }
@@ -1483,7 +1475,7 @@ async function boot() {
     state.modelStatus = 'error';
     state.modelError = err instanceof Error ? err.message : String(err);
   }
-  if (state.screen !== 'black') render();
+  if (state.screen !== 'black' && state.screen !== 'intro') render();
 }
 
 boot();
