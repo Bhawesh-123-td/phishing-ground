@@ -11,7 +11,7 @@ import {
   WORLD_NODE_POSITIONS_10,
   WORLDS,
 } from './campaign.js';
-import { generateValidatedMission } from './mission_generator.js';
+import { generateValidatedMission, getProceduralLevelPreview } from './mission_generator.js';
 import { computeMissionSignature, validateMission } from './mission_validator.js';
 import { isLevelUnlocked, saveProgress } from './persistence.js';
 
@@ -67,12 +67,39 @@ export function getHandcraftedMission(levelNumber) {
   };
 }
 
-export function collectExistingSignatures(save) {
+export function collectExistingSignatures(save, excludeLevelNumber = null) {
   const sigs = new Set();
   for (const id of Object.keys(save?.generatedMissions || {})) {
-    sigs.add(computeMissionSignature(save.generatedMissions[id]));
+    if (excludeLevelNumber !== null && Number(id) === Number(excludeLevelNumber)) continue;
+    const m = save.generatedMissions[id];
+    if (m && typeof m === 'object' && Array.isArray(m.messageIds) && m.messageIds.length >= 10) {
+      sigs.add(computeMissionSignature(m));
+    }
   }
   return sigs;
+}
+
+/**
+ * Lazy read-only metadata preview for map nodes & settings buttons.
+ * Returns handcrafted or already-cached mission if present, otherwise a deterministic
+ * lightweight preview WITHOUT generating rosters or mutating save state.
+ */
+export function getLevelPreview(save, levelNumber) {
+  if (levelNumber <= LEVELS.length) {
+    return getHandcraftedMission(levelNumber);
+  }
+  const existing = save?.generatedMissions?.[levelNumber];
+  if (
+    existing &&
+    typeof existing === 'object' &&
+    typeof existing.title === 'string' &&
+    typeof existing.personaName === 'string' &&
+    Array.isArray(existing.messageIds) &&
+    existing.messageIds.length >= 10
+  ) {
+    return existing;
+  }
+  return getProceduralLevelPreview(levelNumber);
 }
 
 export function getOrCreateMission(save, levelNumber, bank, storage = null) {
@@ -96,7 +123,7 @@ export function getOrCreateMission(save, levelNumber, bank, storage = null) {
     ? recs.reduce((acc, r) => acc + r.bestAccuracy / 100, 0) / recs.length
     : 0.75;
 
-  const existingSignatures = collectExistingSignatures(save);
+  const existingSignatures = collectExistingSignatures(save, levelNumber);
   const { mission } = generateValidatedMission({
     levelNumber,
     bank,
@@ -115,12 +142,12 @@ export function getOrCreateMission(save, levelNumber, bank, storage = null) {
   return mission;
 }
 
-export function getWorldLevels(save, worldId, bank, storage = null) {
+export function getWorldLevels(save, worldId, _bank = null, _storage = null) {
   const start = (worldId - 1) * LEVELS_PER_WORLD + 1;
   const result = [];
   for (let i = 0; i < LEVELS_PER_WORLD; i += 1) {
     const levelNumber = start + i;
-    const mission = getOrCreateMission(save, levelNumber, bank, storage);
+    const mission = getLevelPreview(save, levelNumber);
     const mapPos = WORLD_NODE_POSITIONS_10[i];
     result.push({
       mission: { ...mission, mapPos },

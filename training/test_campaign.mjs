@@ -27,13 +27,13 @@ import {
   resetCampaignData,
 } from '../src/game/persistence.js';
 import { discoverCluesForSource, extractMessageClues } from '../src/game/evidence.js';
-import { validateMission } from '../src/game/mission_validator.js';
+import { computeMissionSignature, validateMission } from '../src/game/mission_validator.js';
 import {
   SLOT_TYPES_10,
   detectWeakestFamily,
   generateValidatedMission,
 } from '../src/game/mission_generator.js';
-import { getOrCreateMission, getVisibleWorlds, getWorldLevels } from '../src/game/campaign_manager.js';
+import { getLevelPreview, getOrCreateMission, getVisibleWorlds, getWorldLevels } from '../src/game/campaign_manager.js';
 import { buildRecurringStoryCallback } from '../src/game/story_consequences.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -129,7 +129,22 @@ assert(
 );
 assert(ANALYST_RANKS.length === 7, 'Expected 7 analyst ranks');
 assert(computeAnalystRank(0).rank.title === 'Trainee', '0 stars should be Trainee');
-assert(computeAnalystRank(15).rank.title === 'Chief Security Officer', '15 stars should be Chief Security Officer');
+assert(computeAnalystRank(30).rank.title === 'Threat Hunter', '30 stars should be Threat Hunter');
+assert(computeAnalystRank(90).rank.title === 'Chief Security Officer', '90 stars should be Chief Security Officer');
+
+// 2b. Lazy campaign generation: browsing Worlds 1-5 must NOT eagerly generate/save missions
+const lazySave = createDefaultSave();
+for (let w = 1; w <= 5; w += 1) {
+  const items = getWorldLevels(lazySave, w);
+  assert(items.length === 10, `World ${w} must preview 10 nodes`);
+}
+assert(
+  Object.keys(lazySave.generatedMissions).length === 0,
+  'Browsing Worlds 1-5 on Campaign Map must not eagerly generate or persist any missions',
+);
+const preview6 = getLevelPreview(lazySave, 6);
+assert(preview6.source === 'procedural_preview' && preview6.levelNumber === 6, 'Unopened level 6 returns lightweight preview');
+assert(Object.keys(lazySave.generatedMissions).length === 0, 'getLevelPreview must never mutate generatedMissions');
 
 // 3. Persistence & Unlimited Progression beyond Level 5
 const mem = new Map();
@@ -233,21 +248,77 @@ const urlCheck = validateMission(
 );
 assert(!urlCheck.valid, 'Validator must reject non-fictional URLs');
 
-// 3b. v2 -> v3 save migration & corrupt JSON resilience
+// Validator must reject duplicate mission signatures
+const dupSig = computeMissionSignature(badUrlMission);
+const dupCheck = validateMission(badUrlMission, new Set([dupSig]), bankById);
+assert(!dupCheck.valid, 'Validator must reject duplicate mission signature');
+
+// Validator must reject safe message carrying observable danger clues (contradictory)
+const badSafeDanger = {
+  id: 'contradictory_safe',
+  is_scam: false,
+  channel: 'sms',
+  sender: '+91-90000-00111',
+  text: 'Account will be blocked within 2 hours! Click https://tiny-go.example.invalid/fix immediately.',
+  flags: [],
+  reason: 'Mislabelled safe.',
+};
+const contraSafeCheck = validateMission(
+  {
+    ...badUrlMission,
+    messageIds: undefined,
+    messages: [badSafeDanger, ...badUrlMission.messageIds.slice(1).map((id) => bankById.get(id))],
+  },
+  new Set(),
+  bankById,
+);
+assert(!contraSafeCheck.valid, 'Validator must reject safe message triggering danger clues');
+
+// Validator must reject Boss mission missing 3-stage SMS -> Chat -> Email wave escalation
+const smsOnly = bank.filter((m) => m.channel === 'sms');
+const badBossRoster = [
+  ...smsOnly.filter((m) => !m.is_scam).slice(0, 3),
+  ...smsOnly.filter((m) => m.is_scam).slice(0, 7),
+];
+const badBoss = {
+  ...generateValidatedMission({ levelNumber: 10, bank }).mission,
+  isBoss: true,
+  messageIds: badBossRoster.map((m) => m.id),
+};
+assert(!validateMission(badBoss, new Set(), bankById).valid, 'Validator must reject Boss missing Chat/Email waves');
+
+// Generator safe fallback when all randomized attempts collide with existing signatures
+const blockingSignatures = { has: () => true };
+const fallbackRes = generateValidatedMission({
+  levelNumber: 12,
+  bank,
+  existingSignatures: blockingSignatures,
+});
+assert(
+  fallbackRes.usedFallback === true &&
+    fallbackRes.validationReport.valid === true &&
+    fallbackRes.mission.messageIds.length === 10,
+  'Generator must return a validated safe fallback instead of crashing under total signature collision',
+);
+
+// 3b. v2 -> v3 save migration, malformed generated mission pruning & corrupt JSON resilience
+const validSeedIds = badUrlMission.messageIds;
 const v2Payload = {
   version: 2,
   unlockedLevel: 8,
   totalEvidenceFound: 14,
   levels: { 1: { attempts: 1, bestStars: 3, bestScore: 2200, bestAccuracy: 100, lastOutcome: 'protected' } },
   generatedMissions: {
-    6: { id: 6, levelNumber: 6, worldId: 2, posInWorld: 1, isBoss: false, messageIds: [] },
+    6: { id: 6, levelNumber: 6, worldId: 2, posInWorld: 1, isBoss: false, title: 'Valid Saved', personaName: 'Neha Verma', messageIds: validSeedIds },
+    7: { id: 7, levelNumber: 7, worldId: 2, posInWorld: 2, isBoss: false, title: 'Broken Entry', messageIds: [] },
   },
   settings: { timerEnabled: false, volume: 0.5 },
 };
 const mig = migrateSave(v2Payload);
 assert(mig.version === CURRENT_SAVE_VERSION, 'Migrated save must be version 3');
 assert(mig.unlockedLevel === 8 && mig.levels[1].bestStars === 3, 'Migration must preserve unlocks and stars');
-assert(mig.generatedMissions[6].worldId === 1 && mig.generatedMissions[6].posInWorld === 6, 'v3 migration aligns level 6 to World 1 slot 6');
+assert(mig.generatedMissions[6].worldId === 1 && mig.generatedMissions[6].posInWorld === 6, 'v3 migration aligns valid level 6 to World 1 slot 6');
+assert(mig.generatedMissions[7] === undefined, 'v3 migration must prune malformed generated mission without dropping stars/unlocks');
 assert(mig.settings.timerEnabled === false && mig.settings.volume === 0.5, 'Migration preserves settings');
 
 const corruptStore = {
@@ -307,9 +378,44 @@ assert(targetedMission.targetedWeakFamily === 'upi_otp', 'Generator should recor
 for (const lvNum of [6, 10, 11, 20, 50, 51, 60]) {
   const m1 = getOrCreateMission(save, lvNum, bank, mockStorage);
   assert(m1.levelNumber === lvNum && m1.messageIds.length === 10, `Generated level ${lvNum} invalid`);
-  if (lvNum % LEVELS_PER_WORLD === 0) assert(m1.isBoss === true, `Level ${lvNum} must be Boss`);
+  if (lvNum % LEVELS_PER_WORLD === 0) {
+    assert(m1.isBoss === true, `Level ${lvNum} must be Boss`);
+    const msgs = m1.messageIds.map((id) => bankById.get(id));
+    assert(msgs.slice(0, 3).some((x) => x.channel === 'sms'), `Boss ${lvNum} Wave 1 must include SMS`);
+    assert(msgs.slice(3, 7).some((x) => x.channel === 'whatsapp'), `Boss ${lvNum} Wave 2 must include Chat`);
+    assert(msgs.slice(7, 10).some((x) => x.channel === 'email'), `Boss ${lvNum} Wave 3 must include Email`);
+  }
 }
 assert(getWorldLevels(save, 1, bank, mockStorage).length === 10, 'World 1 must contain 10 playable levels');
+
+// Corrupted cached mission in save.generatedMissions must recover safely without throwing
+save.generatedMissions[14] = { id: 14, levelNumber: 14, worldId: 2, title: 'Broken', messageIds: ['nonexistent'] };
+const healed14 = getOrCreateMission(save, 14, bank, mockStorage);
+assert(healed14.levelNumber === 14 && healed14.messageIds.length === 10, 'Invalid saved mission must regenerate safely');
+
+// Endless Pioneer achievement unlocked upon clearing Level 51
+const endlessRes = recordMissionRun(
+  save,
+  51,
+  {
+    stars: 2,
+    score: 1800,
+    accuracy: 0.8,
+    survived: true,
+    correctCount: 8,
+    totalCount: 10,
+    missedScams: 1,
+    evidenceDiscovered: 3,
+    aiScansUsed: 1,
+    peakMutation: 0.4,
+  },
+  mockStorage,
+);
+assert(
+  save.achievements.includes('endless_pioneer') &&
+    endlessRes.newAchievements.some((a) => a.id === 'endless_pioneer'),
+  'Clearing Level 51 must unlock endless_pioneer achievement',
+);
 
 const reloaded = loadSave(mockStorage);
 const m6AfterReload = getOrCreateMission(reloaded, 6, bank, mockStorage);
@@ -328,7 +434,21 @@ assert(
   'Reset keeps user settings while clearing progression and generated missions',
 );
 
-// 5. Evidence clue extraction on real game messages
+// 5. Leak-free forensic evidence extraction across ALL 204 messages
+for (const m of bank) {
+  const cTrue = extractMessageClues({ ...m, is_scam: true }, m.text);
+  const cFalse = extractMessageClues({ ...m, is_scam: false }, m.text);
+  assert(
+    JSON.stringify(cTrue) === JSON.stringify(cFalse),
+    `extractMessageClues must NEVER leak message.is_scam (${m.id})`,
+  );
+  const hasDanger = cTrue.some((c) => c.severity === 'danger');
+  if (m.is_scam) {
+    assert(hasDanger, `Scam message ${m.id} must yield >= 1 observable danger clue`);
+  } else {
+    assert(!hasDanger, `Safe message ${m.id} must not trigger contradictory danger clues`);
+  }
+}
 const scamSample = bank.find((m) => m.is_scam);
 const safeSample = bank.find((m) => !m.is_scam);
 const scamClues = extractMessageClues(scamSample, scamSample.text);
@@ -368,5 +488,5 @@ for (const rel of auditFiles) {
 }
 
 console.log(
-  `Campaign & Endless Pipeline tests PASS (10 levels/world, all 8 mission types, v2->v3 migration, corrupt save recovery, weakness targeting, recurring consequences, W1-W6 persistence, 0 external URLs)`,
+  `Campaign & Endless Pipeline tests PASS (lazy gen, leak-free 204-msg forensics, 3-stage Boss waves, safe fallback, v2->v3 sanitization, 8 types, W1-W6 persistence, 0 external URLs)`,
 );

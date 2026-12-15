@@ -5,12 +5,12 @@
 
 export const ANALYST_RANKS = [
   { id: 1, title: 'Trainee', minStars: 0, badge: '🪪' },
-  { id: 2, title: 'Junior Analyst', minStars: 2, badge: '🛡️' },
-  { id: 3, title: 'Security Analyst', minStars: 5, badge: '🔎' },
-  { id: 4, title: 'Senior Analyst', minStars: 8, badge: '⚡' },
-  { id: 5, title: 'Threat Hunter', minStars: 11, badge: '🎯' },
-  { id: 6, title: 'Cybersecurity Specialist', minStars: 13, badge: '🧠' },
-  { id: 7, title: 'Chief Security Officer', minStars: 15, badge: '👑' },
+  { id: 2, title: 'Junior Analyst', minStars: 3, badge: '🛡️' },
+  { id: 3, title: 'Security Analyst', minStars: 9, badge: '🔎' },
+  { id: 4, title: 'Senior Analyst', minStars: 18, badge: '⚡' },
+  { id: 5, title: 'Threat Hunter', minStars: 30, badge: '🎯' },
+  { id: 6, title: 'Cybersecurity Specialist', minStars: 55, badge: '🧠' },
+  { id: 7, title: 'Chief Security Officer', minStars: 90, badge: '👑' },
 ];
 
 export const ACHIEVEMENTS = [
@@ -55,6 +55,18 @@ export const ACHIEVEMENTS = [
     icon: '🏆',
     title: 'First Contact Victor',
     desc: 'Complete all 10 cases in World 1: First Contact.',
+  },
+  {
+    id: 'world2_clear',
+    icon: '🌆',
+    title: 'Street Shield Defender',
+    desc: 'Complete all 10 cases in World 2: Digital Streets.',
+  },
+  {
+    id: 'endless_pioneer',
+    icon: '♾️',
+    title: 'Endless Frontier Pioneer',
+    desc: 'Clear your first procedural sector case beyond Level 50.',
   },
 ];
 
@@ -165,6 +177,20 @@ export function evaluateNewAchievements(save, runSummary) {
   );
   if (completedAllWorld1) {
     unlock('world1_clear');
+  }
+
+  const completedAllWorld2 = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20].every(
+    (id) => (save.levels?.[id]?.bestStars || 0) >= 1,
+  );
+  if (completedAllWorld2) {
+    unlock('world2_clear');
+  }
+
+  const clearedEndless = Object.keys(save.levels || {}).some(
+    (id) => Number(id) >= 51 && (save.levels[id]?.bestStars || 0) >= 1,
+  );
+  if (clearedEndless) {
+    unlock('endless_pioneer');
   }
 
   return unlockedNow;

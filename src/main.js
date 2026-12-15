@@ -2,7 +2,7 @@ import './style.css';
 import MESSAGE_BANK from './data/game_messages.json';
 import { FAMILY_LABELS, LEVELS, RED_FLAGS } from './game/levels.js';
 import { LEVELS_PER_WORLD, getBossStageForSlot } from './game/campaign.js';
-import { getOrCreateMission } from './game/campaign_manager.js';
+import { getLevelPreview, getOrCreateMission } from './game/campaign_manager.js';
 import { computeAnalystRank, computeMissionStars } from './game/stars.js';
 import {
   getTotalStars,
@@ -1741,7 +1741,7 @@ function renderSettingsModal() {
   const worldStart = (Math.max(1, state.selectedWorldId) - 1) * LEVELS_PER_WORLD + 1;
   const levelButtons = Array.from({ length: LEVELS_PER_WORLD }, (_, offset) => {
     const lvId = worldStart + offset;
-    const lv = getOrCreateMission(state.save, lvId, MESSAGE_BANK);
+    const lv = getLevelPreview(state.save, lvId);
     const unlocked = isLevelUnlocked(state.save, lvId);
     const numStr = lvId < 10 ? `0${lvId}` : `${lvId}`;
     return `

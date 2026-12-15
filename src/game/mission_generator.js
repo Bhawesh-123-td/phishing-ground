@@ -21,6 +21,17 @@ function mulberry32(seed) {
   };
 }
 
+function shuffleDeterministic(list, rng) {
+  const arr = [...list];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
 const PERSONA_POOL = [
   {
     name: 'Neha Verma',
@@ -234,6 +245,204 @@ export function detectWeakestFamily(playerPerformance, allowedFamilies) {
   return weakest;
 }
 
+/**
+ * Lightweight deterministic read-only preview for locked or unopened campaign nodes.
+ * Never mutates save state or generates full message rosters eagerly.
+ */
+export function getProceduralLevelPreview(levelNumber) {
+  const worldId = Math.ceil(levelNumber / LEVELS_PER_WORLD);
+  const posInWorld = ((levelNumber - 1) % LEVELS_PER_WORLD) + 1;
+  const themeKey = worldId <= 5 ? worldId : ((worldId - 1) % 4) + 2;
+  const worldTheme = WORLD_THEMES[themeKey];
+  const slotSpec = SLOT_TYPES_10[posInWorld - 1];
+  const isBoss = posInWorld === LEVELS_PER_WORLD;
+  const persona = PERSONA_POOL[(levelNumber - 1) % PERSONA_POOL.length];
+  const primaryFamily = worldTheme.families[levelNumber % worldTheme.families.length];
+  const missionTitle =
+    worldId <= 5
+      ? worldTheme.titles[posInWorld - 1]
+      : `Sector ${worldId} · Case ${levelNumber}: ${FAMILY_LABELS[primaryFamily]}`;
+
+  return {
+    id: levelNumber,
+    levelNumber,
+    worldId,
+    posInWorld,
+    source: 'procedural_preview',
+    title: missionTitle,
+    personaName: persona.name,
+    secondaryCitizenName: slotSpec.type === 'protection' ? persona.partner : null,
+    personaAvatar: persona.avatar,
+    personaRole: persona.role,
+    personaBio: persona.bio,
+    storyHook: `${persona.bio} ${FAMILY_LABELS[primaryFamily]} lures are targeting ${persona.name.split(' ')[0]}${slotSpec.type === 'protection' ? ` and ${persona.partner}` : ''} across ${isBoss ? 'SMS, Chat & Email simultaneously' : 'incoming alerts'}.`,
+    vulnerability: persona.vulnerability,
+    type: slotSpec.type,
+    typeLabel: slotSpec.typeLabel,
+    difficulty: Math.min(3, slotSpec.difficulty + (worldId >= 4 ? 1 : 0)),
+    difficultyLabel: worldId >= 5 && !isBoss ? 'Veteran' : slotSpec.difficultyLabel,
+    isBoss,
+    startingSavings: 25000 + (worldId % 4) * 7500,
+    scanBudget: 3,
+    roundSize: 10,
+  };
+}
+
+function buildBossStagedRoster({ bank, preferredFamilies, weakFamily, rng }) {
+  const used = new Set();
+  const take = (predicate, count) => {
+    const matches = shuffleDeterministic(
+      bank.filter((m) => !used.has(m.id) && predicate(m)),
+      rng,
+    );
+    const out = [];
+    for (const m of matches) {
+      used.add(m.id);
+      out.push(m);
+      if (out.length >= count) break;
+    }
+    return out;
+  };
+
+  const isPreferredScam = (m) =>
+    m.is_scam && (m.family === weakFamily || preferredFamilies.includes(m.family));
+
+  // Wave 1 (slots 0..2): 1 safe SMS + 2 scam SMS
+  const w1Safe = take((m) => !m.is_scam && m.channel === 'sms', 1);
+  const w1ScamPref = take((m) => isPreferredScam(m) && m.channel === 'sms', 2);
+  const w1ScamFill =
+    w1ScamPref.length < 2 ? take((m) => m.is_scam && m.channel === 'sms', 2 - w1ScamPref.length) : [];
+  const wave1 = shuffleDeterministic([...w1Safe, ...w1ScamPref, ...w1ScamFill], rng);
+
+  // Wave 2 (slots 3..6): 1 safe Chat/SMS + 3 scam WhatsApp/Chat
+  let w2Safe = take((m) => !m.is_scam && m.channel === 'whatsapp', 1);
+  if (w2Safe.length === 0) w2Safe = take((m) => !m.is_scam, 1);
+  const w2ScamPref = take((m) => isPreferredScam(m) && m.channel === 'whatsapp', 3);
+  const w2ScamFill =
+    w2ScamPref.length < 3
+      ? take((m) => m.is_scam && m.channel === 'whatsapp', 3 - w2ScamPref.length)
+      : [];
+  const wave2 = shuffleDeterministic([...w2Safe, ...w2ScamPref, ...w2ScamFill], rng);
+
+  // Wave 3 (slots 7..9): 1 safe Email + 2 scam Email
+  let w3Safe = take((m) => !m.is_scam && m.channel === 'email', 1);
+  if (w3Safe.length === 0) w3Safe = take((m) => !m.is_scam, 1);
+  const w3ScamPref = take((m) => isPreferredScam(m) && m.channel === 'email', 2);
+  const w3ScamFill =
+    w3ScamPref.length < 2
+      ? take((m) => m.is_scam && m.channel === 'email', 2 - w3ScamPref.length)
+      : [];
+  const wave3 = shuffleDeterministic([...w3Safe, ...w3ScamPref, ...w3ScamFill], rng);
+
+  const combined = [...wave1, ...wave2, ...wave3];
+  if (combined.length < 10) {
+    const extras = take((m) => m.is_scam, 10 - combined.length);
+    combined.push(...extras);
+  }
+  return combined.slice(0, 10);
+}
+
+function buildCandidateMission({
+  levelNumber,
+  worldId,
+  posInWorld,
+  worldTheme,
+  slotSpec,
+  isBoss,
+  persona,
+  primaryFamily,
+  weakFamily,
+  roster,
+  playerAccuracyHint,
+  titleOverride = null,
+  source = 'procedural_generator',
+}) {
+  const preferredFamilies = worldTheme.families;
+  const baseSec = Math.max(14, 23 - Math.min(6, Math.floor(worldId * 1.1)));
+  const adaptiveOffset = playerAccuracyHint >= 0.85 ? 0.08 : playerAccuracyHint < 0.6 ? -0.08 : 0;
+  const rawMutation = Math.min(0.85, Math.max(0.12, 0.11 * worldId + 0.025 * posInWorld + adaptiveOffset));
+  const baseMutation = Math.round(rawMutation * 100) / 100;
+
+  const missionTitle =
+    titleOverride ||
+    (worldId <= 5
+      ? worldTheme.titles[posInWorld - 1]
+      : `Sector ${worldId} · Case ${levelNumber}: ${FAMILY_LABELS[primaryFamily]}`);
+
+  const secondaryObjective =
+    slotSpec.type === 'identity_verification'
+      ? 'Use Inspect Sender on at least 3 suspicious alerts (+20 pts identity bonus).'
+      : slotSpec.type === 'network_investigation'
+        ? 'Link at least 3 distinct threat categories across the Notebook.'
+        : slotSpec.type === 'protection'
+          ? `Protect both ${persona.name.split(' ')[0]} and ${persona.partner} with 0 missed scams.`
+          : slotSpec.type === 'evidence'
+            ? 'Log at least 4 forensic clues into the Evidence Notebook.'
+            : slotSpec.type === 'speed'
+              ? 'Maintain at least 80% accuracy under the tighter speed dispatch timer.'
+              : isBoss
+                ? 'Survive all 3 multi-channel waves with 0 missed scams.'
+                : 'Complete the shift with 0 false alarms against legitimate messages.';
+
+  return {
+    id: levelNumber,
+    levelNumber,
+    worldId,
+    posInWorld,
+    source,
+    targetedWeakFamily: weakFamily,
+    title: missionTitle,
+    personaName: persona.name,
+    secondaryCitizenName: slotSpec.type === 'protection' ? persona.partner : null,
+    personaAvatar: persona.avatar,
+    personaRole: persona.role,
+    personaBio: persona.bio,
+    storyHook: `${persona.bio} ${FAMILY_LABELS[primaryFamily]} lures are targeting ${persona.name.split(' ')[0]}${slotSpec.type === 'protection' ? ` and ${persona.partner}` : ''} across ${isBoss ? 'SMS, Chat & Email simultaneously' : 'incoming alerts'}.`,
+    vulnerability: persona.vulnerability,
+    type: slotSpec.type,
+    typeLabel: slotSpec.typeLabel,
+    difficulty: Math.min(3, slotSpec.difficulty + (worldId >= 4 ? 1 : 0)),
+    difficultyLabel: worldId >= 5 && !isBoss ? 'Veteran' : slotSpec.difficultyLabel,
+    isBoss,
+    evidenceTarget: isBoss ? 5 : slotSpec.type === 'evidence' || slotSpec.type === 'network_investigation' ? 4 : 3,
+    requireEvidenceHint: slotSpec.type === 'evidence',
+    speedSecondsOverride: slotSpec.type === 'speed' ? Math.max(13, baseSec - 4) : null,
+    startingSavings: 25000 + (worldId % 4) * 7500,
+    scamPenalty: 6000 + worldId * 750,
+    falseAlarmPenalty: 1200 + worldId * 150,
+    roundSize: 10,
+    safeCount: 3,
+    primaryFamily,
+    activeScamFamilies: preferredFamilies,
+    scanBudget: 3,
+    secondsPerMessage: baseSec,
+    baseMutation,
+    secondaryObjective,
+    messageIds: roster.map((m) => m.id),
+    objectives: [
+      slotSpec.type === 'evidence'
+        ? 'Inspect Sender & Links to log at least 4 clues in your Evidence Notebook.'
+        : slotSpec.type === 'speed'
+          ? `Keep triage sharp inside the tighter ${Math.max(13, baseSec - 4)}s dispatch timer.`
+          : slotSpec.type === 'identity_verification'
+            ? 'Audit every sender header and domain using Inspect Sender (+20 pts identity check bonus).'
+            : slotSpec.type === 'network_investigation'
+              ? 'Cross-link recurring threat patterns across alerts in your Evidence Notebook.'
+              : isBoss
+                ? 'Defend all 3 coordinated waves (SMS Lure -> Chat Escalation -> Email Strike).'
+                : 'Verify sender headers, URLs & intent across all 10 incoming messages.',
+      `Protect ${persona.name.split(' ')[0]}${slotSpec.type === 'protection' ? ` & ${persona.partner}` : ''} from ${FAMILY_LABELS[primaryFamily]} traps without false-flagging real alerts.`,
+      'Treat on-device AI risk % as a second opinion—manual inspection catches mutated wording.',
+    ],
+    consequenceProtected: `${persona.name} stayed safe through ${missionTitle}—every rupee protected and local clues filed cleanly.`,
+    consequenceCompromised: `${persona.name} suffered losses under ${missionTitle}. Review the clues and replay to recover.`,
+    learnCard: {
+      title: worldTheme.learnTitle,
+      tips: worldTheme.tips,
+    },
+  };
+}
+
 export function generateValidatedMission({
   levelNumber,
   bank,
@@ -253,112 +462,57 @@ export function generateValidatedMission({
   const preferredFamilies = worldTheme.families;
   const weakFamily = detectWeakestFamily(playerPerformance, preferredFamilies);
 
-  for (let attempt = 0; attempt < 12; attempt += 1) {
+  for (let attempt = 0; attempt < 16; attempt += 1) {
     const rng = mulberry32(levelNumber * 7919 + attempt * 104729 + 2026);
     const persona = PERSONA_POOL[(levelNumber + attempt - 1) % PERSONA_POOL.length];
     const primaryFamily =
       weakFamily || preferredFamilies[(levelNumber + attempt) % preferredFamilies.length];
 
-    // Pick 3 safe messages + 7 scam messages (biasing 4 scams toward weakFamily if detected)
-    const safeShuffled = [...safePool].sort(() => rng() - 0.5);
-    const weakPool = weakFamily
-      ? bank.filter((m) => m.is_scam && m.family === weakFamily).sort(() => rng() - 0.5)
-      : [];
-    const scamPreferred = bank
-      .filter((m) => m.is_scam && preferredFamilies.includes(m.family) && m.family !== weakFamily)
-      .sort(() => rng() - 0.5);
-    const scamRest = bank
-      .filter((m) => m.is_scam && !preferredFamilies.includes(m.family))
-      .sort(() => rng() - 0.5);
+    let roster;
+    if (isBoss) {
+      roster = buildBossStagedRoster({ bank, preferredFamilies, weakFamily, rng });
+    } else {
+      const safeShuffled = shuffleDeterministic(safePool, rng);
+      const weakPool = weakFamily
+        ? shuffleDeterministic(bank.filter((m) => m.is_scam && m.family === weakFamily), rng)
+        : [];
+      const scamPreferred = shuffleDeterministic(
+        bank.filter((m) => m.is_scam && preferredFamilies.includes(m.family) && m.family !== weakFamily),
+        rng,
+      );
+      const scamRest = shuffleDeterministic(
+        bank.filter((m) => m.is_scam && !preferredFamilies.includes(m.family)),
+        rng,
+      );
 
-    const scamOrdered = [...weakPool.slice(0, 4), ...scamPreferred, ...weakPool.slice(4), ...scamRest];
-    const pickedScam = [];
-    const seenIds = new Set();
-    for (const m of scamOrdered) {
-      if (!seenIds.has(m.id)) {
-        seenIds.add(m.id);
-        pickedScam.push(m);
+      const scamOrdered = [...weakPool.slice(0, 4), ...scamPreferred, ...weakPool.slice(4), ...scamRest];
+      const pickedScam = [];
+      const seenIds = new Set();
+      for (const m of scamOrdered) {
+        if (!seenIds.has(m.id)) {
+          seenIds.add(m.id);
+          pickedScam.push(m);
+        }
+        if (pickedScam.length >= 7) break;
       }
-      if (pickedScam.length >= 7) break;
+
+      const pickedSafe = safeShuffled.slice(0, 3);
+      roster = shuffleDeterministic([...pickedSafe, ...pickedScam], rng);
     }
 
-    const pickedSafe = safeShuffled.slice(0, 3);
-    const roster = [...pickedSafe, ...pickedScam].sort(() => rng() - 0.5);
-
-    const baseSec = Math.max(14, 23 - Math.min(6, Math.floor(worldId * 1.1)));
-    const adaptiveOffset = playerAccuracyHint >= 0.85 ? 0.08 : playerAccuracyHint < 0.6 ? -0.08 : 0;
-    const rawMutation = Math.min(0.85, Math.max(0.12, 0.11 * worldId + 0.025 * posInWorld + adaptiveOffset));
-    const baseMutation = Math.round(rawMutation * 100) / 100;
-
-    const missionTitle =
-      worldId <= 5
-        ? worldTheme.titles[posInWorld - 1]
-        : `Sector ${worldId} · Case ${levelNumber}: ${FAMILY_LABELS[primaryFamily]}`;
-
-    const secondaryObjective =
-      slotSpec.type === 'identity_verification'
-        ? 'Use Inspect Sender on at least 3 suspicious alerts (+20 pts identity bonus).'
-        : slotSpec.type === 'network_investigation'
-          ? 'Link at least 3 distinct threat categories across the Notebook.'
-          : slotSpec.type === 'protection'
-            ? `Protect both ${persona.name.split(' ')[0]} and ${persona.partner} with 0 missed scams.`
-            : 'Complete the shift with 0 false alarms against legitimate messages.';
-
-    const candidate = {
-      id: levelNumber,
+    const candidate = buildCandidateMission({
       levelNumber,
       worldId,
       posInWorld,
-      source: 'procedural_generator',
-      targetedWeakFamily: weakFamily,
-      title: missionTitle,
-      personaName: persona.name,
-      secondaryCitizenName: slotSpec.type === 'protection' ? persona.partner : null,
-      personaAvatar: persona.avatar,
-      personaRole: persona.role,
-      personaBio: persona.bio,
-      storyHook: `${persona.bio} ${FAMILY_LABELS[primaryFamily]} lures are targeting ${persona.name.split(' ')[0]}${slotSpec.type === 'protection' ? ` and ${persona.partner}` : ''} across ${isBoss ? 'SMS, Chat & Email simultaneously' : 'incoming alerts'}.`,
-      vulnerability: persona.vulnerability,
-      type: slotSpec.type,
-      typeLabel: slotSpec.typeLabel,
-      difficulty: Math.min(3, slotSpec.difficulty + (worldId >= 4 ? 1 : 0)),
-      difficultyLabel: worldId >= 5 && !isBoss ? 'Veteran' : slotSpec.difficultyLabel,
+      worldTheme,
+      slotSpec,
       isBoss,
-      evidenceTarget: isBoss ? 5 : slotSpec.type === 'evidence' || slotSpec.type === 'network_investigation' ? 4 : 3,
-      requireEvidenceHint: slotSpec.type === 'evidence',
-      speedSecondsOverride: slotSpec.type === 'speed' ? Math.max(13, baseSec - 4) : null,
-      startingSavings: 25000 + (worldId % 4) * 7500,
-      scamPenalty: 6000 + worldId * 750,
-      falseAlarmPenalty: 1200 + worldId * 150,
-      roundSize: 10,
-      safeCount: 3,
+      persona,
       primaryFamily,
-      activeScamFamilies: preferredFamilies,
-      scanBudget: 3,
-      secondsPerMessage: baseSec,
-      baseMutation,
-      secondaryObjective,
-      messageIds: roster.map((m) => m.id),
-      objectives: [
-        slotSpec.type === 'evidence'
-          ? 'Inspect Sender & Links to log at least 4 clues in your Evidence Notebook.'
-          : slotSpec.type === 'speed'
-            ? `Keep triage sharp inside the tighter ${Math.max(13, baseSec - 4)}s dispatch timer.`
-            : slotSpec.type === 'identity_verification'
-              ? 'Audit every sender header and domain using Inspect Sender (+20 pts identity check bonus).'
-              : slotSpec.type === 'network_investigation'
-                ? 'Cross-link recurring threat patterns across alerts in your Evidence Notebook.'
-                : 'Verify sender headers, URLs & intent across all 10 incoming messages.',
-        `Protect ${persona.name.split(' ')[0]}${slotSpec.type === 'protection' ? ` & ${persona.partner}` : ''} from ${FAMILY_LABELS[primaryFamily]} traps without false-flagging real alerts.`,
-        'Treat on-device AI risk % as a second opinion—manual inspection catches mutated wording.',
-      ],
-      consequenceProtected: `${persona.name} stayed safe through ${missionTitle}—every rupee protected and local clues filed cleanly.`,
-      consequenceCompromised: `${persona.name} suffered losses under ${missionTitle}. Review the clues and replay to recover.`,
-      learnCard: {
-        title: worldTheme.learnTitle,
-        tips: worldTheme.tips,
-      },
-    };
+      weakFamily,
+      roster,
+      playerAccuracyHint,
+    });
 
     const validation = validateMission(candidate, existingSignatures, bankById);
     if (validation.valid) {
@@ -366,9 +520,46 @@ export function generateValidatedMission({
         mission: candidate,
         validationReport: validation,
         signature: computeMissionSignature(candidate),
+        usedFallback: false,
       };
     }
   }
 
-  throw new Error(`Procedural generator failed validation after 12 attempts for level ${levelNumber}`);
+  // Safe deterministic fallback: guarantees player can NEVER get stuck if collisions/edge pools occur
+  const fallbackRng = mulberry32(levelNumber * 31337 + 99991);
+  const persona = PERSONA_POOL[(levelNumber - 1) % PERSONA_POOL.length];
+  const primaryFamily = preferredFamilies[levelNumber % preferredFamilies.length];
+  const fallbackRoster = isBoss
+    ? buildBossStagedRoster({ bank, preferredFamilies, weakFamily: null, rng: fallbackRng })
+    : shuffleDeterministic(
+        [
+          ...safePool.slice(0, 3),
+          ...bank.filter((m) => m.is_scam).slice(0, 7),
+        ],
+        fallbackRng,
+      );
+
+  const fallbackCandidate = buildCandidateMission({
+    levelNumber,
+    worldId,
+    posInWorld,
+    worldTheme,
+    slotSpec,
+    isBoss,
+    persona,
+    primaryFamily,
+    weakFamily: null,
+    roster: fallbackRoster,
+    playerAccuracyHint,
+    titleOverride: `${worldTheme.prefix} · Case ${levelNumber} Dispatch`,
+    source: 'procedural_fallback',
+  });
+
+  const fallbackValidation = validateMission(fallbackCandidate, null, bankById);
+  return {
+    mission: fallbackCandidate,
+    validationReport: fallbackValidation,
+    signature: computeMissionSignature(fallbackCandidate),
+    usedFallback: true,
+  };
 }

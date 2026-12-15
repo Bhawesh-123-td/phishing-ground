@@ -71,15 +71,29 @@ export function migrateSave(parsed) {
     },
   };
 
-  // v2 -> v3 migration: align any pre-existing generated missions' worldId to 10-levels-per-world
+  // v2 -> v3 migration: align valid generated missions to 10-levels-per-world & prune malformed entries
+  const sanitizedGenerated = {};
   for (const key of Object.keys(migrated.generatedMissions)) {
     const m = migrated.generatedMissions[key];
-    if (m && typeof m === 'object' && Number.isInteger(m.levelNumber)) {
+    if (
+      m &&
+      typeof m === 'object' &&
+      Number.isInteger(m.levelNumber) &&
+      m.levelNumber >= 1 &&
+      typeof m.title === 'string' &&
+      m.title.trim() &&
+      typeof m.personaName === 'string' &&
+      m.personaName.trim() &&
+      Array.isArray(m.messageIds) &&
+      m.messageIds.length >= 10
+    ) {
       m.worldId = Math.ceil(m.levelNumber / 10);
       m.posInWorld = ((m.levelNumber - 1) % 10) + 1;
       m.isBoss = m.posInWorld === 10;
+      sanitizedGenerated[key] = m;
     }
   }
+  migrated.generatedMissions = sanitizedGenerated;
 
   return migrated;
 }

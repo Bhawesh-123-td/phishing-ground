@@ -226,7 +226,9 @@ export function renderCampaignMapHtml({
   const sourceBadge =
     selMission.source === 'handcrafted'
       ? '<span class="pill">Handcrafted Case</span>'
-      : '<span class="pill" title="Generated offline and validated locally before saving">Procedural · Validated</span>';
+      : selMission.source === 'procedural_preview'
+        ? '<span class="pill" title="Generated lazily & validated on-device when you start this briefing">Procedural · On Demand</span>'
+        : '<span class="pill" title="Generated offline, validated locally, and cached in your save">Procedural · Validated</span>';
 
   return `
     <div class="campaign-world">

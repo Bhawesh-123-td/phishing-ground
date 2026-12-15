@@ -1,11 +1,14 @@
 /**
- * Mission Validator for generated Phishing Ground levels.
+ * Strict Mission Validator for generated Phishing Ground levels.
  * Rejects incomplete metadata, duplicate missions, non-fictional URLs,
- * ambiguous/contradictory verdicts, and scam items lacking inspectable clues.
+ * ambiguous/contradictory verdicts, safe messages with danger indicators,
+ * scam items lacking observable forensic clues, and malformed Boss stages.
  */
 
 import { extractMessageClues } from './evidence.js';
 import { RED_FLAGS } from './levels.js';
+
+const VALID_CHANNELS = new Set(['sms', 'whatsapp', 'email']);
 
 export function computeMissionSignature(mission) {
   if (!mission || typeof mission !== 'object') return '';
@@ -39,6 +42,7 @@ export function validateMission(mission, existingSignatures = new Set(), bankByI
     'consequenceCompromised',
     'type',
     'typeLabel',
+    'difficultyLabel',
   ];
   for (const field of requiredStrings) {
     if (!mission[field] || typeof mission[field] !== 'string' || !mission[field].trim()) {
@@ -55,22 +59,33 @@ export function validateMission(mission, existingSignatures = new Set(), bankByI
   if (!Number.isInteger(mission.levelNumber) || mission.levelNumber < 1) {
     errors.push('Invalid levelNumber');
   }
+  if (!Number.isFinite(mission.difficulty) || mission.difficulty < 1 || mission.difficulty > 4) {
+    errors.push('Invalid difficulty scale');
+  }
 
-  if (!Array.isArray(mission.objectives) || mission.objectives.length < 3) {
-    errors.push('Mission must define at least 3 objectives');
+  if (
+    !Array.isArray(mission.objectives) ||
+    mission.objectives.length < 3 ||
+    mission.objectives.some((o) => typeof o !== 'string' || !o.trim())
+  ) {
+    errors.push('Mission must define at least 3 non-empty objectives');
   }
 
   if (
     !mission.learnCard ||
     !mission.learnCard.title ||
     !Array.isArray(mission.learnCard.tips) ||
-    mission.learnCard.tips.length < 3
+    mission.learnCard.tips.length < 3 ||
+    mission.learnCard.tips.some((t) => typeof t !== 'string' || !t.trim())
   ) {
     errors.push('Mission must define a 3-tip learnCard');
   }
 
   if (!(mission.startingSavings > 0) || !(mission.scamPenalty > 0) || !(mission.falseAlarmPenalty > 0)) {
     errors.push('Savings and penalties must be positive numbers');
+  }
+  if (!(mission.scanBudget >= 1) || !(mission.secondsPerMessage >= 10)) {
+    errors.push('Scan budget and per-message timer must be valid positive numbers');
   }
 
   // Resolve message roster
@@ -108,6 +123,9 @@ export function validateMission(mission, existingSignatures = new Set(), bankByI
     if (!msg.sender || !msg.text) {
       errors.push(`Message ${msg.id} missing sender or text`);
     }
+    if (msg.channel && !VALID_CHANNELS.has(msg.channel)) {
+      errors.push(`Message ${msg.id} has invalid channel: ${msg.channel}`);
+    }
 
     // Check fictional URL safety
     const urls = String(msg.text || '').match(/https?:\/\/[^\s,;]+/gi) || [];
@@ -117,7 +135,7 @@ export function validateMission(mission, existingSignatures = new Set(), bankByI
       }
     }
 
-    // Check flags consistency & evidence clues
+    // Check flags consistency & leak-free observable forensic evidence
     const flags = Array.isArray(msg.flags) ? msg.flags : [];
     for (const f of flags) {
       if (!RED_FLAGS.includes(f)) {
@@ -125,20 +143,26 @@ export function validateMission(mission, existingSignatures = new Set(), bankByI
       }
     }
 
+    const clues = extractMessageClues(msg, msg.text);
+    const dangerClues = clues.filter((c) => c.severity === 'danger');
+
     if (msg.is_scam) {
       scamCount += 1;
       if (flags.length === 0) {
         errors.push(`Scam message ${msg.id} has no red flags (ambiguous)`);
       }
-      const clues = extractMessageClues(msg, msg.text);
-      const dangerClues = clues.filter((c) => c.severity === 'danger');
       if (dangerClues.length === 0) {
-        errors.push(`Scam message ${msg.id} lacks inspectable danger clues`);
+        errors.push(`Scam message ${msg.id} lacks observable forensic danger clues`);
       }
     } else {
       safeCount += 1;
       if (flags.length > 0) {
         errors.push(`Contradictory safe message ${msg.id} carries scam flags`);
+      }
+      if (dangerClues.length > 0) {
+        errors.push(
+          `Contradictory safe message ${msg.id} triggers danger clues (${dangerClues.map((c) => c.label).join(', ')})`,
+        );
       }
     }
   }
@@ -148,6 +172,16 @@ export function validateMission(mission, existingSignatures = new Set(), bankByI
   }
   if (scamCount < 5) {
     errors.push(`Mission must include >= 5 scam messages (got ${scamCount})`);
+  }
+
+  // Boss missions must genuinely stage SMS -> Chat -> Email waves when channel metadata is present
+  if (mission.isBoss && messages.length >= 10 && messages.every((m) => m && m.channel)) {
+    const wave1HasSms = messages.slice(0, 3).some((m) => m.channel === 'sms');
+    const wave2HasChat = messages.slice(3, 7).some((m) => m.channel === 'whatsapp');
+    const wave3HasEmail = messages.slice(7, 10).some((m) => m.channel === 'email');
+    if (!wave1HasSms || !wave2HasChat || !wave3HasEmail) {
+      errors.push('Boss mission roster does not cover 3-stage SMS -> Chat -> Email channel escalation');
+    }
   }
 
   const sig = computeMissionSignature(mission);
