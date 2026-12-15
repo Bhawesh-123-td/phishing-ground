@@ -1348,6 +1348,18 @@ input:focus-visible,
   color: #fef3c7;
 }
 
+.prop-directory {
+  background: linear-gradient(180deg, rgba(12, 46, 38, 0.95), rgba(6, 24, 20, 0.97));
+  border-color: rgba(52, 211, 153, 0.62);
+  color: #d1fae5;
+}
+
+.prop-directory.active {
+  border-color: #34d399;
+  box-shadow: 0 -8px 26px rgba(16, 185, 129, 0.35);
+  transform: translateY(-4px);
+}
+
 .prop-tab-eyebrow {
   font-size: 0.56rem;
   font-weight: 800;
@@ -1973,6 +1985,7 @@ input:focus-visible,
     color: #fef3c7;
   }
   .desk-inspector,
+  .directory-drawer,
   .ai-holo-card,
   .char-reaction-dock {
     position: relative;
@@ -1983,8 +1996,226 @@ input:focus-visible,
     transform: none;
     width: 100%;
     max-width: 620px;
+    max-height: none;
     margin: 0 auto;
   }
+}
+
+/* Clickable Inline Evidence & Side-by-Side Papers, Please Verified Directory */
+.sender-clickable {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.16rem 0.5rem;
+  border-radius: 0.42rem;
+  border: 1px dashed rgba(125, 211, 252, 0.55);
+  background: rgba(14, 30, 56, 0.72);
+  color: #e0f2fe;
+  cursor: pointer;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+  transition: border-color 140ms ease, background 140ms ease, transform 120ms ease;
+}
+
+.sender-clickable:hover,
+.sender-clickable:focus-visible {
+  border-style: solid;
+  border-color: var(--amber);
+  background: rgba(38, 28, 12, 0.85);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.sender-clickable.pinned {
+  border-style: solid;
+  border-color: var(--safe);
+  background: rgba(10, 44, 34, 0.75);
+  color: #a7f3d0;
+}
+
+.inline-clue-btn {
+  display: inline;
+  padding: 0.05rem 0.26rem;
+  margin: 0 0.06rem;
+  border-radius: 0.32rem;
+  border: 1px dashed rgba(125, 211, 252, 0.55);
+  background: rgba(14, 34, 62, 0.55);
+  color: #e0f2fe;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.inline-clue-btn:hover,
+.inline-clue-btn:focus-visible {
+  border-style: solid;
+  border-color: var(--amber);
+  background: rgba(251, 191, 36, 0.22);
+  color: #fef3c7;
+  outline: none;
+}
+
+.inline-clue-btn.pinned {
+  border-style: solid;
+  border-color: rgba(251, 191, 36, 0.85);
+  background: rgba(251, 191, 36, 0.24);
+  color: #fde68a;
+}
+
+.inline-clue-btn.pinned.kind-safety_cue,
+.inline-clue-btn.pinned.kind-phone_tollfree {
+  border-color: rgba(52, 211, 153, 0.85);
+  background: rgba(16, 185, 129, 0.22);
+  color: #a7f3d0;
+}
+
+.inline-clue-hint {
+  margin: 0.45rem 0 0;
+  font-size: 0.71rem;
+  color: var(--muted);
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  padding-top: 0.35rem;
+}
+
+.directory-drawer {
+  position: fixed;
+  top: 56px;
+  left: 1rem;
+  z-index: 15;
+  width: min(350px, 31vw);
+  max-height: calc(100vh - 125px);
+  display: flex;
+  flex-direction: column;
+  padding: 0.85rem 0.9rem;
+  border-radius: 0.92rem;
+  background: rgba(6, 14, 24, 0.95);
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.78), 0 0 24px rgba(16, 185, 129, 0.14);
+  animation: msgSlideIn 190ms ease;
+}
+
+.dir-search {
+  width: 100%;
+  padding: 0.42rem 0.65rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+  font-size: 0.8rem;
+  margin-bottom: 0.55rem;
+}
+
+.dir-search:focus {
+  outline: 2px solid var(--safe);
+  outline-offset: 1px;
+}
+
+.dir-intro {
+  margin: 0 0 0.55rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.dir-check-banner {
+  padding: 0.55rem 0.68rem;
+  border-radius: 0.58rem;
+  margin-bottom: 0.55rem;
+  font-size: 0.76rem;
+  border: 1px solid var(--border);
+  background: rgba(15, 23, 42, 0.9);
+}
+
+.dir-check-banner p {
+  margin: 0.2rem 0 0;
+  color: #e2e8f0;
+  line-height: 1.38;
+}
+
+.dir-check-banner.danger {
+  border-color: rgba(251, 113, 133, 0.75);
+  background: rgba(64, 12, 26, 0.85);
+  color: #fecdd3;
+}
+
+.dir-check-banner.safe {
+  border-color: rgba(52, 211, 153, 0.75);
+  background: rgba(8, 42, 32, 0.85);
+  color: #a7f3d0;
+}
+
+.dir-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+  padding-right: 0.15rem;
+}
+
+.dir-entry {
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.62rem;
+  border: 1px solid rgba(92, 134, 194, 0.34);
+  background: rgba(11, 20, 36, 0.9);
+  font-size: 0.74rem;
+}
+
+.dir-entry.checked-danger {
+  border-color: rgba(251, 113, 133, 0.75);
+  background: rgba(52, 14, 26, 0.62);
+}
+
+.dir-entry.checked-safe {
+  border-color: rgba(52, 211, 153, 0.75);
+  background: rgba(10, 42, 32, 0.62);
+}
+
+.dir-entry-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.25rem;
+}
+
+.dir-cat {
+  display: inline-block;
+  margin-left: 0.35rem;
+  font-size: 0.64rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.dir-check-btn {
+  padding: 0.22rem 0.52rem;
+  font-size: 0.7rem;
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #a7f3d0;
+}
+
+.dir-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.16rem;
+  font-size: 0.71rem;
+  color: #cbd5e1;
+}
+
+.dir-meta code {
+  color: #7dd3fc;
+  font-size: 0.69rem;
+}
+
+.dir-policy {
+  margin: 0.28rem 0 0;
+  font-size: 0.7rem;
+  color: var(--muted);
+  line-height: 1.35;
 }
 
 /* Shared Buttons, Modals, Dossier, Under-the-Hood & Skill Report */

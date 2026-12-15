@@ -37,6 +37,11 @@ import { getLevelPreview, getOrCreateMission, getVisibleWorlds, getWorldLevels }
 import { buildRecurringStoryCallback } from '../src/game/story_consequences.js';
 import { evaluateSecondaryObjective } from '../src/game/scoring.js';
 import { OnDeviceScorer } from '../src/ai/scorer.js';
+import {
+  OFFICIAL_DIRECTORY,
+  crossCheckWithDirectory,
+  tokenizeClickableMessage,
+} from '../src/game/directory.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -544,6 +549,43 @@ const senderDiscover = discoverCluesForSource(scamClues, [], 'sender');
 const linkDiscover = discoverCluesForSource(scamClues, [], 'links');
 assert(senderDiscover.length >= 1 && linkDiscover.length >= 1, 'Both sender and links sources should uncover clues');
 
+// 5b. Papers, Please Official Verified Directory & Clickable Inline Evidence tests
+assert(OFFICIAL_DIRECTORY.length >= 10, 'Expected >= 10 official fictional institutions in directory');
+const apnaEntry = OFFICIAL_DIRECTORY.find((e) => e.id === 'apnabank');
+const dirMismatch = crossCheckWithDirectory(
+  'AX-APNA99',
+  'ApnaBank: KYC expired! Verify at http://apna-rekyc.example.invalid/fix immediately.',
+  apnaEntry,
+);
+assert(
+  dirMismatch.status === 'mismatch' && dirMismatch.severity === 'danger' && dirMismatch.clue !== null,
+  'Spoofed ApnaBank header + link must trigger Directory Discrepancy',
+);
+const dirVerified = crossCheckWithDirectory(
+  'VD-APNABK-S',
+  'ApnaBank: Rs.1,850 spent on debit card ending 3104. Never share OTP.',
+  apnaEntry,
+);
+assert(
+  dirVerified.status === 'verified' && dirVerified.severity === 'safe' && dirVerified.clue !== null,
+  'Official ApnaBank header without links must verify cleanly against Directory',
+);
+const dirUnrelated = crossCheckWithDirectory(
+  'VD-SWFPST-S',
+  'SwiftPost: Parcel handed over to security desk.',
+  apnaEntry,
+);
+assert(dirUnrelated.status === 'unrelated' && dirUnrelated.clue === null, 'Unrelated institution must return unrelated');
+
+const inlineSegs = tokenizeClickableMessage(
+  'ApnaBank: Share OTP or click http://apna-rekyc.example.invalid/fix or call +91-90000-00188 within 2 hours.',
+);
+const inlineKinds = new Set(inlineSegs.filter((s) => s.type === 'clue').map((s) => s.kind));
+assert(
+  inlineKinds.has('url') && inlineKinds.has('phone_mobile') && inlineKinds.has('credential') && inlineKinds.has('urgency'),
+  'Clickable message tokenizer must expose url, phone_mobile, credential, and urgency spans',
+);
+
 // 6. Audit all modular frontend files for zero external CDN URLs
 const auditFiles = [
   'src/game/campaign.js',
@@ -554,6 +596,7 @@ const auditFiles = [
   'src/game/persistence.js',
   'src/game/story_consequences.js',
   'src/game/evidence.js',
+  'src/game/directory.js',
   'src/game/sfx.js',
   'src/ui/analyst_rig.js',
   'src/ui/main_menu.js',

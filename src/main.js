@@ -14,6 +14,11 @@ import {
 } from './game/persistence.js';
 import { discoverCluesForSource, extractMessageClues } from './game/evidence.js';
 import {
+  OFFICIAL_DIRECTORY,
+  crossCheckWithDirectory,
+  tokenizeClickableMessage,
+} from './game/directory.js';
+import {
   createFamilyStats,
   generateSafeSlots,
   pickNextMessage,
@@ -99,6 +104,10 @@ const state = {
   inspectedLinks: false,
   showDossier: false,
   showNotebook: false,
+  showDirectory: false,
+  directoryFilter: '',
+  directoryCheckResult: null,
+  pinnedInlineSpans: [],
   showKeyboardModal: false,
   showPhoneModal: false,
   showSettings: false,
@@ -349,6 +358,8 @@ function loadNextMessage(playSound = true) {
   state.inspectedLinks = false;
   state.identityCheckedBonusGiven = false;
   state.senderAuditedCurrentAlert = false;
+  state.directoryCheckResult = null;
+  state.pinnedInlineSpans = [];
   state.showKeyboardModal = false;
   state.showPhoneModal = false;
   state.samplerInfo = sampledDist;
@@ -421,6 +432,7 @@ function openMainMenu() {
   state.showSettings = false;
   state.showDossier = false;
   state.showNotebook = false;
+  state.showDirectory = false;
   state.showKeyboardModal = false;
   state.showPhoneModal = false;
   state.showProfileModal = false;
@@ -438,6 +450,7 @@ function openCampaignMap(focusLevelId = null) {
   state.showSettings = false;
   state.showDossier = false;
   state.showNotebook = false;
+  state.showDirectory = false;
   state.showKeyboardModal = false;
   state.showPhoneModal = false;
   state.confirmResetCampaign = false;
@@ -471,6 +484,7 @@ function openMissionBriefing(levelId) {
   state.showSettings = false;
   state.showDossier = false;
   state.showNotebook = false;
+  state.showDirectory = false;
   state.showKeyboardModal = false;
   state.showPhoneModal = false;
   state.paused = false;
@@ -487,6 +501,7 @@ function launchCinematicIntro() {
   state.showSettings = false;
   state.showDossier = false;
   state.showNotebook = false;
+  state.showDirectory = false;
   state.showKeyboardModal = false;
   state.showPhoneModal = false;
   state.showProfileModal = false;
@@ -553,6 +568,10 @@ function startLevel(levelNumberOrZeroIdx) {
   state.showSettings = false;
   state.showDossier = false;
   state.showNotebook = false;
+  state.showDirectory = false;
+  state.directoryFilter = '';
+  state.directoryCheckResult = null;
+  state.pinnedInlineSpans = [];
   state.showKeyboardModal = false;
   state.showPhoneModal = false;
   state.showProfileModal = false;
@@ -736,6 +755,88 @@ function discoverEvidence(source) {
   render();
 }
 
+function inspectInlineSpan(kind, spanText) {
+  if (state.screen !== 'play' || !state.currentMessage) return;
+  const cleanSpan = String(spanText || '').trim();
+  const isNewPin = cleanSpan && !state.pinnedInlineSpans.includes(cleanSpan);
+  if (isNewPin) {
+    state.pinnedInlineSpans.push(cleanSpan);
+  }
+
+  if (kind === 'phone_tollfree') {
+    const clueId = `${state.currentMessage.id}:inline_tollfree`;
+    if (!state.currentCluesFoundIds.includes(clueId)) {
+      state.currentCluesFoundIds.push(clueId);
+      state.roundEvidenceLog.push({
+        id: clueId,
+        source: 'links',
+        category: 'Official Helpline',
+        label: 'Verified Toll-Free 1800 Helpline',
+        detail: cleanSpan,
+        whyItMatters:
+          'Standard 1800-000-xxxx toll-free numbers match official institutional directories (unlike personal +91 mobile callbacks).',
+        severity: 'safe',
+        messageIndex: state.messageIndex + 1,
+      });
+      if (!state.feedback) state.score += 15;
+      playEvidenceFound();
+      state.analystLine = `Pinned "${cleanSpan}" — matches official 1800 toll-free helpline format (+15 pts).`;
+    } else {
+      playKeyTap();
+    }
+    state.inspectedLinks = true;
+    render();
+    return;
+  }
+
+  discoverEvidence('links');
+  if (isNewPin) {
+    const kindNote =
+      kind === 'url'
+        ? `Pinned suspicious link "${cleanSpan}" — compare against the Official Directory.`
+        : kind === 'phone_mobile'
+          ? `Pinned personal callback "${cleanSpan}" — official institutions do not use personal mobile helplines.`
+          : kind === 'safety_cue'
+            ? `Pinned safety advisory "${cleanSpan}" — legitimate alerts warn you never to disclose OTP/PIN.`
+            : `Pinned "${cleanSpan}" in your forensic evidence trail.`;
+    state.analystLine = kindNote;
+    render();
+  }
+}
+
+function runDirectoryCrossCheck(entryId) {
+  if (state.screen !== 'play' || !state.currentMessage) return;
+  const entry = OFFICIAL_DIRECTORY.find((e) => e.id === entryId);
+  if (!entry) return;
+  const res = crossCheckWithDirectory(
+    state.currentMessage.sender,
+    state.currentDisplayText,
+    entry,
+  );
+  state.directoryCheckResult = { entryId, ...res };
+
+  if (res.clue && !state.currentCluesFoundIds.includes(res.clue.id)) {
+    state.currentCluesFoundIds.push(res.clue.id);
+    state.roundEvidenceLog.push({
+      ...res.clue,
+      messageIndex: state.messageIndex + 1,
+    });
+    if (res.clue.category && !state.networkLinkedCategories.includes(res.clue.category)) {
+      state.networkLinkedCategories.push(res.clue.category);
+    }
+    const pts = res.status === 'mismatch' ? 20 : 15;
+    if (!state.feedback) state.score += pts;
+    playEvidenceFound();
+    state.analystLine =
+      res.status === 'mismatch'
+        ? `Directory Discrepancy caught against ${entry.name}! (+${pts} pts logged in Notebook).`
+        : `Directory Match verified against ${entry.name}! (+${pts} pts logged in Notebook).`;
+  } else {
+    playKeyTap();
+  }
+  render();
+}
+
 function finalizeMissionRound() {
   const level = getCurrentMission();
   const totalCount = state.roundHistory.length;
@@ -901,7 +1002,14 @@ async function runCoPilotScan() {
 
 function renderHighlightedBody(text, scanOutput) {
   if (!scanOutput || !scanOutput.wordAttributions?.length) {
-    return escapeHtml(text);
+    const segments = tokenizeClickableMessage(text);
+    return segments
+      .map((seg) => {
+        if (seg.type !== 'clue') return escapeHtml(seg.text);
+        const pinned = state.pinnedInlineSpans.includes(seg.text.trim());
+        return `<button type="button" class="inline-clue-btn kind-${seg.kind} ${pinned ? 'pinned' : ''}" data-inline-kind="${seg.kind}" data-inline-span="${escapeHtml(seg.text)}" title="Click to inspect & pin this clue">${pinned ? '📌 ' : ''}${escapeHtml(seg.text)}</button>`;
+      })
+      .join('');
   }
   const scamSet = new Set(scanOutput.topScamWords.map((w) => w.index));
   const safeSet = new Set(scanOutput.topSafeWords.map((w) => w.index));
@@ -1000,6 +1108,17 @@ function renderDeskHotspots() {
 
       <button
         type="button"
+        id="hit-directory-btn"
+        class="desk-prop-tab prop-directory ${state.showDirectory ? 'active' : ''}"
+        aria-label="Official Verified Directory — Cross-check senders and helplines"
+        title="Open Official Verified Directory rulebook to cross-check senders & policies"
+      >
+        <span class="prop-tab-eyebrow">RULEBOOK</span>
+        <span class="prop-tab-main">📖 Directory</span>
+      </button>
+
+      <button
+        type="button"
         id="hit-dossier-btn"
         class="desk-prop-tab prop-dossier"
         aria-label="Case File — Open citizen dossier and safety guide"
@@ -1026,6 +1145,9 @@ function renderDeskHotspots() {
       </button>
       <button type="button" id="mob-notebook-btn" class="desk-mobile-pill">
         📓 Notes (${state.roundEvidenceLog.length})
+      </button>
+      <button type="button" id="mob-directory-btn" class="desk-mobile-pill ${state.showDirectory ? 'hit-alert' : ''}">
+        📖 Directory
       </button>
       <button type="button" id="mob-dossier-btn" class="desk-mobile-pill">
         📁 ${escapeHtml(level.personaName.split(' ')[0])}
@@ -1330,7 +1452,14 @@ function renderInspectorWindow() {
       <div class="msg-head-row">
         <div style="display:flex;align-items:center;gap:0.45rem;">
           <span class="channel-badge">${ch.icon} ${ch.label}</span>
-          <span class="sender-id">${escapeHtml(msg.sender)}</span>
+          <button
+            type="button"
+            id="inline-sender-badge"
+            class="sender-id sender-clickable ${state.inspectedSender ? 'pinned' : ''}"
+            title="Click sender ID to inspect & pin header evidence"
+          >
+            ${state.inspectedSender ? '📌 ' : '🔎 '}${escapeHtml(msg.sender)}
+          </button>
         </div>
         <div style="display:flex;align-items:center;gap:0.45rem;">
           <span class="latency-text">
@@ -1344,6 +1473,7 @@ function renderInspectorWindow() {
 
       <div class="msg-bubble">
         <p class="msg-body">${renderHighlightedBody(state.currentDisplayText, state.scanOutput)}</p>
+        <p class="inline-clue-hint">💡 Click the sender header or underlined links/numbers/phrases directly inside the message to pin clues, or open <strong>📖 Directory</strong> to cross-check.</p>
       </div>
 
       <div class="investigate-row">
@@ -1351,7 +1481,10 @@ function renderInspectorWindow() {
           🔎 Inspect Sender
         </button>
         <button type="button" id="inspect-links-btn" class="btn-investigate ${state.inspectedLinks ? 'active' : ''}">
-          🔗 Inspect Links & Triggers
+          🔗 Inspect Links
+        </button>
+        <button type="button" id="toggle-directory-btn" class="btn-investigate ${state.showDirectory ? 'active' : ''}">
+          📖 Verified Directory
         </button>
         <button type="button" id="scan-btn" class="btn-investigate" ${scanDisabled ? 'disabled' : ''}>
           🔍 AI Scan [A] (${state.scansLeft})
@@ -1421,6 +1554,82 @@ function renderAiHoloReadout() {
       <p style="margin:0.4rem 0 0;font-size:0.71rem;color:var(--muted);">
         Token sensitivity via ${out.batchSize} leave-one-word-out runs on-device (approximate classifier shift, not causal proof). Use Rule-Based Forensics &amp; your judgment to decide.
       </p>
+    </aside>
+  `;
+}
+
+function renderDirectoryDrawer() {
+  if (!state.showDirectory || state.deskOpeningActive || state.screen !== 'play') return '';
+  const q = String(state.directoryFilter || '').trim().toLowerCase();
+  const filtered = OFFICIAL_DIRECTORY.filter((entry) => {
+    if (!q) return true;
+    return (
+      entry.name.toLowerCase().includes(q) ||
+      entry.category.toLowerCase().includes(q) ||
+      entry.smsHeaders.some((h) => h.toLowerCase().includes(q)) ||
+      entry.officialEmails.some((e) => e.toLowerCase().includes(q))
+    );
+  });
+
+  const check = state.directoryCheckResult;
+  const checkBanner = check
+    ? `<div class="dir-check-banner ${check.severity}" role="status" aria-live="polite">
+        <strong>${check.status === 'mismatch' ? '⚠️ ' : check.status === 'verified' ? '✅ ' : 'ℹ️ '}${escapeHtml(check.headline)}</strong>
+        <p>${escapeHtml(check.detail)}</p>
+      </div>`
+    : `<p class="dir-intro">Compare the active alert's sender, URLs &amp; phone numbers against official registered records below. Click <strong>⇄ Check</strong> on the claimed institution.</p>`;
+
+  const rowsHtml = filtered
+    .map((entry) => {
+      const isChecked = check && check.entryId === entry.id;
+      return `
+        <div class="dir-entry ${isChecked ? `checked-${check.severity}` : ''}">
+          <div class="dir-entry-head">
+            <div>
+              <strong>${escapeHtml(entry.name)}</strong>
+              <span class="dir-cat">${escapeHtml(entry.category)}</span>
+            </div>
+            <button type="button" class="btn-chip dir-check-btn" data-dir-check="${entry.id}">
+              ⇄ Check
+            </button>
+          </div>
+          <div class="dir-meta">
+            <span><strong>SMS:</strong> <code>${escapeHtml(entry.smsHeaders.join(', '))}</code></span>
+            <span><strong>Helpline:</strong> <code>${escapeHtml(entry.officialHelplines.join(', '))}</code></span>
+          </div>
+          <div class="dir-meta">
+            <span><strong>Email:</strong> <code>${escapeHtml(entry.officialEmails[0])}</code></span>
+          </div>
+          <p class="dir-policy">${escapeHtml(entry.policy)}</p>
+        </div>
+      `;
+    })
+    .join('');
+
+  return `
+    <aside class="directory-drawer" aria-label="Official verified institution directory">
+      <div class="uth-row-between" style="margin-bottom:0.45rem;">
+        <div>
+          <span class="level-tag">CIPHER DESK · RULEBOOK</span>
+          <h3 style="margin:0.1rem 0 0;font-size:0.96rem;">📖 Official Verified Directory</h3>
+        </div>
+        <button type="button" id="close-directory-btn" class="btn-chip" style="padding:0.2rem 0.5rem;">✕</button>
+      </div>
+
+      <input
+        type="search"
+        id="directory-search-input"
+        class="dir-search"
+        placeholder="Filter bank, UPI, courier, header..."
+        value="${escapeHtml(state.directoryFilter)}"
+        aria-label="Filter official directory"
+      />
+
+      ${checkBanner}
+
+      <div class="dir-list">
+        ${rowsHtml || '<p class="dir-intro">No matching institutions found.</p>'}
+      </div>
     </aside>
   `;
 }
@@ -2054,6 +2263,17 @@ function bindEvents() {
     state.showNotebook = true;
     render();
   };
+  const toggleDirectoryRulebook = () => {
+    playPaper();
+    state.showDirectory = !state.showDirectory;
+    if (state.showDirectory && state.casePhase === 'arriving') {
+      state.casePhase = 'inspecting';
+      state.inspectorOpen = true;
+      state.messageShownAt = performance.now();
+      startTimer();
+    }
+    render();
+  };
   const openDeskPhone = () => {
     playPhoneBuzz();
     if (state.casePhase === 'arriving') {
@@ -2094,6 +2314,41 @@ function bindEvents() {
   document.getElementById('mob-dossier-btn')?.addEventListener('click', openCitizenDossier);
   document.getElementById('hit-notebook-btn')?.addEventListener('click', openEvidenceNotebook);
   document.getElementById('mob-notebook-btn')?.addEventListener('click', openEvidenceNotebook);
+  document.getElementById('hit-directory-btn')?.addEventListener('click', toggleDirectoryRulebook);
+  document.getElementById('mob-directory-btn')?.addEventListener('click', toggleDirectoryRulebook);
+  document.getElementById('toggle-directory-btn')?.addEventListener('click', toggleDirectoryRulebook);
+  document.getElementById('close-directory-btn')?.addEventListener('click', () => {
+    state.showDirectory = false;
+    render();
+  });
+  document.getElementById('directory-search-input')?.addEventListener('input', (e) => {
+    const pos = e.target.selectionStart;
+    state.directoryFilter = e.target.value;
+    render();
+    const nextInput = document.getElementById('directory-search-input');
+    if (nextInput) {
+      nextInput.focus();
+      if (typeof pos === 'number') nextInput.setSelectionRange(pos, pos);
+    }
+  });
+  document.querySelectorAll('[data-dir-check]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      runDirectoryCrossCheck(btn.getAttribute('data-dir-check'));
+    });
+  });
+
+  // Clickable inline evidence directly inside sender header & message body
+  document.getElementById('inline-sender-badge')?.addEventListener('click', () => {
+    discoverEvidence('sender');
+  });
+  document.querySelectorAll('[data-inline-span]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      inspectInlineSpan(
+        btn.getAttribute('data-inline-kind'),
+        btn.getAttribute('data-inline-span'),
+      );
+    });
+  });
 
   // Desk Phone & Wireless Keyboard modals
   document.getElementById('close-phone-btn')?.addEventListener('click', () => {
@@ -2456,6 +2711,7 @@ function render() {
       ${renderCoordPlaneHitsHtml()}
       ${renderDeskHotspots()}
       ${renderDeskDispatchBeacon()}
+      ${renderDirectoryDrawer()}
       ${renderInspectorWindow()}
       ${renderAiHoloReadout()}
       ${renderCharacterReactionDock()}
@@ -2539,6 +2795,12 @@ window.addEventListener('keydown', (e) => {
     if (state.showNotebook) {
       e.preventDefault();
       state.showNotebook = false;
+      render();
+      return;
+    }
+    if (state.showDirectory) {
+      e.preventDefault();
+      state.showDirectory = false;
       render();
       return;
     }

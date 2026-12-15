@@ -44,10 +44,9 @@ Open the live game at **https://bhawesh-123-td.github.io/phishing-ground/** (or 
 
 ### 2. Investigate Each Message (10 Alerts per Case)
 1. **Open the Alert:** Click the **Laptop** (or **`💻 Open on Laptop`** on the center dispatch card, or press `Enter`). For SMS/Chat alerts, you can also click the **Desk Smartphone** to inspect caller-ID first.
-2. **Collect Forensic Clues:**
-   - Click **`🔎 Inspect Sender`** to inspect personal mobile numbers, irregular SMS codes, or lookalike email domains (e.g., `-help.` / `@notice.`).
-   - Click **`🔗 Inspect Links & Triggers`** to check external URLs, embedded callback numbers, OTP/PIN demands, upfront fee pressure, or genuine *"Never share OTP"* advisories.
-   - Discovered clues log automatically into your **📓 Evidence Notebook** (`+15 pts` each, plus `+20 pts` sender bonus on Identity Verification cases).
+2. **Click Evidence Directly Inside the Message & Cross-Check the Official Directory:**
+   - **Click the Sender Header** or **click underlined links, phone numbers, and phrases directly inside the message body** to inspect and pin clues (`📌`) straight into your **📓 Evidence Notebook** (`+15 pts` each).
+   - Open the **📖 Official Verified Directory** side-by-side beside the message (from the desk rulebook tab or inside the Laptop) and click **`⇄ Check`** on the claimed bank, UPI app, or courier to spot real *Papers, Please*-style header/domain/policy discrepancies (`+20 pts`) or confirm official `-S` senders (`+15 pts`).
 3. **Optional — On-Device AI Co-Pilot (`3` scans per case, `4` with Trusted Ally bonus):**
    - Click the **Glowing Blue Mouse**, **`🔍 AI Scan`**, or press `A` to run the local ONNX classifier and see word-occlusion risk highlights.
    - *Watch out:* High Scammer AI mutation (`m`) uses leetspeak, letter spacing, and Hinglish that can lower AI accuracy—always verify sender & intent yourself.
@@ -62,7 +61,8 @@ Open the live game at **https://bhawesh-123-td.github.io/phishing-ground/** (or 
 | **📱 Desk Smartphone** | Intercepts incoming SMS/Chat alerts & checks Caller-ID |
 | **⌨️ Wireless Keyboard** | Opens hotkeys, live adversary mutation (`m`) & quick inspection shortcuts |
 | **💡 Desk Lamp** | Opens **Settings** (sound, volume, timer on/off, reduced motion) & **Under the Hood** (Intel benchmarks + Engine toggle) |
-| **📓 Evidence Notebook** *(bottom-left)* | Reviews all forensic clues uncovered in the current case |
+| **📓 Evidence Notebook** *(bottom-left)* | Reviews all forensic clues & directory discrepancies uncovered in the current case |
+| **📖 Verified Directory** *(bottom-left)* | Opens the side-by-side Official Institution Rulebook to cross-check headers, domains & helplines |
 | **📁 Case File** *(bottom-left)* | Displays citizen savings meter, Scammer AI mutation level & safety rules |
 
 *(On mobile and tablet screens, all 7 tools are accessible from the responsive desk bar at the top.)*
