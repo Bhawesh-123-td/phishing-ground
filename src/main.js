@@ -403,6 +403,14 @@ function handleLaptopClick() {
     return;
   }
   state.inspectorOpen = !state.inspectorOpen;
+  if (!state.inspectorOpen) {
+    state.analystLine = `Laptop minimized — click the Laptop (or Resume banner) to finish Alert ${state.messageIndex + 1}, or click the Lamp for Settings.`;
+  } else {
+    state.analystLine =
+      state.chosenStance === 'instinct'
+        ? 'Check the sender and links closely—or click the blue mouse if you want an AI Scan.'
+        : 'Inspect the message options below, or click the glowing blue mouse for an on-device AI Scan.';
+  }
   playKeyTap();
   render();
 }
@@ -927,6 +935,7 @@ function renderSlimTopbar() {
       <div class="hud-group">
         <div class="hud-pips" aria-label="Case progress">${pips}</div>
         <div class="hud-actions">
+          <button type="button" id="hud-map-btn" class="btn-chip" title="Campaign Map">🗺️ Map</button>
           <button type="button" id="hud-sound-btn" class="btn-chip" title="Toggle sound">
             ${state.soundMuted ? '🔇' : '🔊'}
           </button>
@@ -947,28 +956,32 @@ function renderDeskHotspots() {
     state.scanning || state.scansLeft <= 0 || Boolean(state.feedback) || state.modelStatus === 'error';
 
   return `
-    <button
-      type="button"
-      id="hit-notebook-btn"
-      class="desk-hit hit-notebook"
-      aria-label="Evidence Notebook — View collected forensic clues"
-      title="View discovered forensic evidence (${state.roundEvidenceLog.length})"
-    >
-      📓 Notebook (${state.roundEvidenceLog.length})
-    </button>
+    <div class="desk-stationery-dock" aria-label="Desk case folders">
+      <button
+        type="button"
+        id="hit-notebook-btn"
+        class="desk-prop-tab prop-notebook"
+        aria-label="Evidence Notebook — View collected forensic clues"
+        title="View discovered forensic evidence (${state.roundEvidenceLog.length})"
+      >
+        <span class="prop-tab-eyebrow">FIELD NOTES</span>
+        <span class="prop-tab-main">📓 Notebook <em>${state.roundEvidenceLog.length}</em></span>
+      </button>
 
-    <button
-      type="button"
-      id="hit-dossier-btn"
-      class="desk-hit hit-dossier"
-      aria-label="Case File — Open citizen dossier and safety guide"
-      title="Open citizen dossier & safety guide"
-    >
-      📁 Case File · ${escapeHtml(level.personaName.split(' ')[0])}
-    </button>
+      <button
+        type="button"
+        id="hit-dossier-btn"
+        class="desk-prop-tab prop-dossier"
+        aria-label="Case File — Open citizen dossier and safety guide"
+        title="Open citizen dossier & safety guide"
+      >
+        <span class="prop-tab-eyebrow">CASE DOSSIER</span>
+        <span class="prop-tab-main">📁 ${escapeHtml(level.personaName)}</span>
+      </button>
+    </div>
 
     <div class="desk-mobile-bar" aria-label="Desk controls">
-      <button type="button" id="mob-lamp-btn" class="desk-mobile-pill">💡 Lamp · Settings</button>
+      <button type="button" id="mob-lamp-btn" class="desk-mobile-pill">💡 Lamp</button>
       <button type="button" id="mob-laptop-btn" class="desk-mobile-pill ${isArriving ? 'hit-alert' : ''}">
         ${isArriving ? '💻 Open Alert' : state.inspectorOpen ? '💻 Hide Options' : '💻 Open Options'}
       </button>
@@ -982,7 +995,7 @@ function renderDeskHotspots() {
         ⌨️ Keys
       </button>
       <button type="button" id="mob-notebook-btn" class="desk-mobile-pill">
-        📓 Notebook (${state.roundEvidenceLog.length})
+        📓 Notes (${state.roundEvidenceLog.length})
       </button>
       <button type="button" id="mob-dossier-btn" class="desk-mobile-pill">
         📁 ${escapeHtml(level.personaName.split(' ')[0])}
@@ -999,69 +1012,116 @@ function renderDeskBgHtml() {
 function renderCoordPlaneHitsHtml() {
   if (state.screen !== 'play' || !state.currentMessage) return '';
   const msg = state.currentMessage;
+  const ch = CHANNEL_META[msg.channel] || CHANNEL_META.sms;
   const isArriving = state.casePhase === 'arriving';
   const scanDisabled =
     state.scanning || state.scansLeft <= 0 || Boolean(state.feedback) || state.modelStatus === 'error';
   const laptopLabel = isArriving
-    ? '💻 New Alert · Click Laptop'
+    ? '● NEW ALERT · CLICK LAPTOP'
     : state.inspectorOpen
-      ? '💻 Laptop Open · Click to Hide'
-      : '💻 Click Laptop · Open Options';
+      ? '💻 LAPTOP ACTIVE · HIDE'
+      : '💻 CLICK LAPTOP · OPEN OPTIONS';
   const phoneAlert = isArriving && msg.channel !== 'email';
 
   return `
-    <div class="desk-coord-plane desk-hits-plane">
-      <button
-        type="button"
-        id="hit-lamp-btn"
-        class="desk-hit hit-lamp"
-        aria-label="Desk Lamp — Open Settings and Under the Hood"
-        title="Click the Desk Lamp to open Settings & Under the Hood"
-      >
-        <span class="hit-label">💡 Lamp · Settings</span>
-      </button>
+    <div class="desk-hits-viewport">
+      <div class="desk-coord-plane desk-hits-plane">
+        <button
+          type="button"
+          id="hit-lamp-btn"
+          class="desk-hit hit-lamp"
+          aria-label="Desk Lamp — Open Settings and Under the Hood"
+          title="Click the Desk Lamp to open Settings & Under the Hood"
+        >
+          <span class="hit-label"><span class="hit-dot amber"></span>💡 Lamp · Settings</span>
+        </button>
 
-      <button
-        type="button"
-        id="hit-laptop-btn"
-        class="desk-hit hit-laptop ${isArriving ? 'hit-alert' : state.inspectorOpen ? 'hit-active' : ''}"
-        aria-label="Laptop — Open or toggle message options"
-        title="Click the Laptop to open or hide the message and options"
-      >
-        <span class="hit-label">${laptopLabel}</span>
-      </button>
+        <button
+          type="button"
+          id="hit-laptop-btn"
+          class="desk-hit hit-laptop ${isArriving ? 'hit-alert' : state.inspectorOpen ? 'hit-active' : ''}"
+          aria-label="Laptop — Open or toggle message options"
+          title="Click the Laptop to open or hide the message and options"
+        >
+          <span class="hit-label"><span class="hit-dot ${isArriving ? 'amber pulse' : 'cyan'}"></span>${laptopLabel}</span>
+        </button>
 
-      <button
-        type="button"
-        id="hit-phone-btn"
-        class="desk-hit hit-phone ${phoneAlert ? 'hit-alert' : state.showPhoneModal ? 'hit-active' : ''}"
-        aria-label="Desk Phone — Inspect SMS and Chat Caller ID"
-        title="Click the Desk Phone to inspect SMS/Chat caller-ID and intercept incoming messages"
-      >
-        <span class="hit-label">${phoneAlert ? '📱 Incoming SMS/Chat' : '📱 Phone · Caller ID'}</span>
-      </button>
+        <button
+          type="button"
+          id="hit-keyboard-btn"
+          class="desk-hit hit-keyboard ${state.showKeyboardModal ? 'hit-active' : ''}"
+          aria-label="Wireless Keyboard — Open Triage Shortcut Console"
+          title="Click the Keyboard for hotkeys, mutation telemetry & rapid forensic shortcuts"
+        >
+          <span class="hit-label"><span class="hit-dot slate"></span>⌨️ Shortcuts &amp; Telemetry</span>
+        </button>
 
-      <button
-        type="button"
-        id="hit-keyboard-btn"
-        class="desk-hit hit-keyboard ${state.showKeyboardModal ? 'hit-active' : ''}"
-        aria-label="Wireless Keyboard — Open Triage Shortcut Console"
-        title="Click the Keyboard for hotkeys, mutation telemetry & rapid forensic shortcuts"
-      >
-        <span class="hit-label">⌨️ Keyboard · Shortcuts</span>
-      </button>
+        <button
+          type="button"
+          id="hit-mouse-btn"
+          class="desk-hit hit-mouse ${state.scanning ? 'hit-active' : ''}"
+          ${scanDisabled ? 'disabled' : ''}
+          aria-label="Glowing Blue Mouse — Run On-Device AI Co-pilot Scan"
+          title="Click the Blue Mouse (or press A) to run On-Device AI Scan"
+        >
+          <span class="hit-label"><span class="hit-dot cyan"></span>🖱️ AI Scan (${state.scansLeft})</span>
+        </button>
 
-      <button
-        type="button"
-        id="hit-mouse-btn"
-        class="desk-hit hit-mouse ${state.scanning ? 'hit-active' : ''}"
-        ${scanDisabled ? 'disabled' : ''}
-        aria-label="Glowing Blue Mouse — Run On-Device AI Co-pilot Scan"
-        title="Click the Blue Mouse (or press A) to run On-Device AI Scan"
-      >
-        <span class="hit-label">🖱️ Mouse · AI Scan (${state.scansLeft})</span>
-      </button>
+        <button
+          type="button"
+          id="hit-phone-btn"
+          class="desk-phone-prop ${phoneAlert ? 'ringing' : ''} ${state.showPhoneModal ? 'active' : ''}"
+          aria-label="Desk Smartphone — Inspect SMS and Chat Caller ID"
+          title="Click the Desk Phone to inspect Caller-ID & intercept SMS/Chat"
+        >
+          <span class="phone-speaker" aria-hidden="true"></span>
+          <span class="phone-screen">
+            <span class="phone-status-bar">
+              <span>${ch.icon} ${escapeHtml(ch.label.toUpperCase())}</span>
+              <span class="phone-led ${phoneAlert ? 'alert' : ''}"></span>
+            </span>
+            <span class="phone-sender-preview">${escapeHtml(msg.sender)}</span>
+            <span class="phone-cta">${phoneAlert ? 'INCOMING · TAP' : 'CALLER ID'}</span>
+          </span>
+        </button>
+      </div>
     </div>
+  `;
+}
+
+function renderDeskDispatchBeacon() {
+  if (state.deskOpeningActive || state.inspectorOpen || !state.currentMessage) return '';
+  const level = getCurrentMission();
+  const msg = state.currentMessage;
+  const ch = CHANNEL_META[msg.channel] || CHANNEL_META.sms;
+  const isArriving = state.casePhase === 'arriving';
+  const preview =
+    state.currentDisplayText.length > 96
+      ? `${state.currentDisplayText.slice(0, 94)}…`
+      : state.currentDisplayText;
+
+  return `
+    <section class="desk-dispatch-card ${isArriving ? 'arriving' : 'minimized'}" aria-label="Incoming workstation dispatch">
+      <div class="dispatch-top">
+        <span class="dispatch-pill ${isArriving ? 'alert' : ''}">
+          <span class="hit-dot ${isArriving ? 'amber pulse' : 'cyan'}"></span>
+          ${isArriving ? `INCOMING ALERT ${state.messageIndex + 1}/${level.roundSize}` : `ACTIVE ALERT ${state.messageIndex + 1}/${level.roundSize} · MINIMIZED`}
+        </span>
+        <span class="latency-text">${ch.icon} ${escapeHtml(ch.label)} · ${escapeHtml(msg.sender)}</span>
+      </div>
+      <p class="dispatch-snippet">“${escapeHtml(preview)}”</p>
+      <div class="dispatch-actions">
+        <button type="button" id="dispatch-open-laptop-btn" class="btn-primary" style="margin-top:0;padding:0.5rem 0.95rem;font-size:0.84rem;">
+          💻 ${isArriving ? 'Open on Laptop' : 'Resume on Laptop'} <span class="key-hint">Enter</span>
+        </button>
+        <button type="button" id="dispatch-phone-btn" class="btn-chip" style="padding:0.48rem 0.78rem;">
+          📱 Caller-ID Check
+        </button>
+        <button type="button" id="dispatch-lamp-btn" class="btn-chip" style="padding:0.48rem 0.78rem;">
+          💡 Lamp · Settings
+        </button>
+      </div>
+    </section>
   `;
 }
 
@@ -1369,6 +1429,7 @@ function renderNotebookModal() {
 }
 
 function renderCharacterReactionDock() {
+  const charUrl = resolveAssetUrl('assets/character-analyst.jpg');
   let moodClass = 'mood-focused';
   let moodText = 'ON DUTY';
   if (state.scanning) {
@@ -1376,15 +1437,15 @@ function renderCharacterReactionDock() {
     moodText = 'SCANNING';
   } else if (state.feedback) {
     moodClass = state.feedback.verdictCorrect ? 'mood-happy' : 'mood-alert';
-    moodText = state.feedback.verdictCorrect ? 'HAPPY!' : 'ALERT!';
+    moodText = state.feedback.verdictCorrect ? 'SAVED!' : 'ALERT!';
   } else if (state.inspectorOpen) {
-    moodText = 'READING';
+    moodText = 'ANALYZING';
   }
 
   return `
-    <aside class="char-reaction-dock ${moodClass}" aria-label="Cris live workstation rig">
-      <div class="char-rig-wrap">
-        ${renderAnalystRigSvg('live-rig')}
+    <aside class="char-reaction-dock ${moodClass}" aria-label="Cris live analyst status">
+      <div class="char-portrait-wrap">
+        <img src="${charUrl}" alt="Cris at Cipher Desk" class="char-portrait-img" />
         <span class="char-status-chip">${moodText}</span>
       </div>
       <div style="min-width:0;flex:1;">
@@ -1915,6 +1976,10 @@ function bindEvents() {
   });
 
   // Topbar controls
+  document.getElementById('hud-map-btn')?.addEventListener('click', () => {
+    playKeyTap();
+    openCampaignMap(state.currentLevelId);
+  });
   document.getElementById('hud-sound-btn')?.addEventListener('click', () => {
     state.soundMuted = !state.soundMuted;
     setMuted(state.soundMuted);
@@ -1960,6 +2025,16 @@ function bindEvents() {
   document.getElementById('mob-lamp-btn')?.addEventListener('click', openLampSettings);
   document.getElementById('hit-laptop-btn')?.addEventListener('click', handleLaptopClick);
   document.getElementById('mob-laptop-btn')?.addEventListener('click', handleLaptopClick);
+  document.getElementById('dispatch-open-laptop-btn')?.addEventListener('click', () => {
+    if (state.casePhase === 'arriving') openIncomingAlert();
+    else {
+      state.inspectorOpen = true;
+      playKeyTap();
+      render();
+    }
+  });
+  document.getElementById('dispatch-phone-btn')?.addEventListener('click', openDeskPhone);
+  document.getElementById('dispatch-lamp-btn')?.addEventListener('click', openLampSettings);
   document.getElementById('hit-mouse-btn')?.addEventListener('click', runCoPilotScan);
   document.getElementById('mob-mouse-btn')?.addEventListener('click', runCoPilotScan);
   document.getElementById('scan-btn')?.addEventListener('click', runCoPilotScan);
@@ -2032,6 +2107,7 @@ function bindEvents() {
   document.getElementById('minimize-inspector-btn')?.addEventListener('click', () => {
     playKeyTap();
     state.inspectorOpen = false;
+    state.analystLine = `Laptop minimized — click the Laptop (or Resume banner) to finish Alert ${state.messageIndex + 1}, or click the Lamp for Settings.`;
     render();
   });
 
@@ -2331,6 +2407,7 @@ function render() {
     stageBody = `
       ${renderCoordPlaneHitsHtml()}
       ${renderDeskHotspots()}
+      ${renderDeskDispatchBeacon()}
       ${renderInspectorWindow()}
       ${renderAiHoloReadout()}
       ${renderCharacterReactionDock()}
