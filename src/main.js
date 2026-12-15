@@ -1347,13 +1347,14 @@ function renderInspectorWindow() {
     return `
       <button
         type="button"
-        class="flag-chip"
+        class="flag-chip ${active ? 'is-tagged' : ''}"
         data-flag="${escapeHtml(flag)}"
         aria-pressed="${active ? 'true' : 'false'}"
         ${locked ? 'disabled' : ''}
       >
+        <span class="flag-led" aria-hidden="true"></span>
+        <span class="flag-label">${escapeHtml(flag)}</span>
         <span class="key-hint">${i + 1}</span>
-        <span>${active ? '✓ ' : ''}${escapeHtml(flag)}</span>
       </button>
     `;
   }).join('');
@@ -1394,20 +1395,21 @@ function renderInspectorWindow() {
 
   let stampHtml = '';
   let feedbackHtml = '';
+  const lastChoice = locked ? state.roundHistory[state.roundHistory.length - 1]?.choice : null;
   if (state.feedback) {
     const fb = state.feedback;
     const isLast = state.savings <= 0 || state.messageIndex + 1 >= level.roundSize;
     const truthFlags = msg.flags.length ? msg.flags.join(', ') : 'None (Legitimate)';
-    const icon = fb.verdictCorrect ? '✅' : '❌';
     const stampText =
       fb.outcome === 'correct'
         ? msg.is_scam
-          ? '🛡️ SCAM FLAGGED'
-          : '✅ APPROVED SAFE'
+          ? 'BLOCKED · FRAUD'
+          : 'CLEARED · SAFE'
         : fb.outcome === 'missed_scam'
-          ? `💸 SCAMMED ${formatRupees(fb.savingsDelta)}`
-          : '⚠️ FALSE ALARM';
-    stampHtml = `<div class="stamp-row"><div class="verdict-stamp ${fb.verdictCorrect ? 'ok' : 'bad'} ${state.animateStamp ? 'animate-stamp' : ''}" aria-hidden="true">${stampText}</div></div>`;
+          ? `BREACH · ${formatRupees(fb.savingsDelta)}`
+          : 'FALSE ALARM';
+    const stampTone = fb.verdictCorrect ? 'ok' : fb.outcome === 'false_alarm' ? 'warn' : 'bad';
+    stampHtml = `<div class="stamp-row"><div class="verdict-stamp ${stampTone} ${state.animateStamp ? 'animate-stamp' : ''}" aria-hidden="true"><span>${stampText}</span></div></div>`;
 
     const happyQuote = HAPPY_QUOTES[state.messageIndex % HAPPY_QUOTES.length];
     const happyBlock = fb.verdictCorrect
@@ -1418,17 +1420,27 @@ function renderInspectorWindow() {
       <div class="feedback-card ${fb.outcome}" role="status" aria-live="polite">
         ${happyBlock}
         <div class="feedback-head">
-          <h3>${icon} ${escapeHtml(fb.headline)}</h3>
-          <strong>${fb.pointsDelta >= 0 ? `+${fb.pointsDelta}` : fb.pointsDelta} pts</strong>
+          <div class="feedback-title-wrap">
+            <span class="feedback-kicker">${fb.verdictCorrect ? 'CASE FILED · VERIFIED' : fb.outcome === 'missed_scam' ? 'CITIZEN BREACH' : 'DISPATCH DISRUPTION'}</span>
+            <h3>${escapeHtml(fb.headline)}</h3>
+          </div>
+          <span class="feedback-pts ${fb.pointsDelta > 0 ? 'pos' : fb.pointsDelta < 0 ? 'neg' : ''}">${fb.pointsDelta >= 0 ? `+${fb.pointsDelta}` : fb.pointsDelta} PTS</span>
         </div>
-        <p>${escapeHtml(fb.subtext)}</p>
-        <p>
-          <strong>Class:</strong> ${escapeHtml(FAMILY_LABELS[msg.family] || msg.family)} ·
-          <strong>Flags:</strong> ${escapeHtml(truthFlags)}
-        </p>
-        <p style="color:var(--muted);">${escapeHtml(msg.reason)}</p>
-        <button type="button" id="next-msg-btn" class="btn-primary">
-          ${isLast ? 'Finish Case →' : 'Next Alert →'} <span class="key-hint">Enter</span>
+        <p class="feedback-sub">${escapeHtml(fb.subtext)}</p>
+        <div class="feedback-meta-grid">
+          <div class="feedback-meta-cell">
+            <span>CLASSIFICATION</span>
+            <strong>${escapeHtml(FAMILY_LABELS[msg.family] || msg.family)}</strong>
+          </div>
+          <div class="feedback-meta-cell">
+            <span>RED FLAGS</span>
+            <strong>${escapeHtml(truthFlags)}</strong>
+          </div>
+        </div>
+        <p class="feedback-reason">${escapeHtml(msg.reason)}</p>
+        <button type="button" id="next-msg-btn" class="btn-next-dispatch">
+          <span>${isLast ? 'CLOSE CASE FILE →' : 'NEXT INCOMING DISPATCH →'}</span>
+          <span class="key-hint">Enter</span>
         </button>
       </div>
     `;
@@ -1494,17 +1506,51 @@ function renderInspectorWindow() {
       ${forensicHtml}
 
       <div class="flags-section">
-        <p class="flags-title">Tag up to 2 red flags (keys 1–6):</p>
+        <div class="flags-header-row">
+          <span class="flags-title">EVIDENCE TAGS · OPTIONAL BONUS</span>
+          <span class="flags-counter ${state.selectedFlags.length > 0 ? 'has-tags' : ''}">${state.selectedFlags.length} / 2 TAGGED</span>
+        </div>
         <div class="flags-grid">${flagButtons}</div>
       </div>
 
-      <div class="verdict-row">
-        <button type="button" id="btn-safe" class="btn-verdict btn-safe" ${locked ? 'disabled' : ''}>
-          ✓ Approve Safe <span class="key-hint">S</span>
-        </button>
-        <button type="button" id="btn-scam" class="btn-verdict btn-scam" ${locked ? 'disabled' : ''}>
-          ⚠ Flag Scam <span class="key-hint">F</span>
-        </button>
+      <div class="verdict-console" role="group" aria-label="Final clearance stamp decision">
+        <div class="verdict-console-head">
+          <span>CLEARANCE STAMP · CHOOSE VERDICT</span>
+          <span class="verdict-console-keys">KEYS [S] / [F]</span>
+        </div>
+        <div class="verdict-row">
+          <button
+            type="button"
+            id="btn-safe"
+            class="btn-verdict btn-safe ${lastChoice === 'safe' ? 'is-stamped' : lastChoice ? 'is-dimmed' : ''}"
+            ${locked ? 'disabled' : ''}
+          >
+            <span class="stamp-pad-frame">
+              <span class="stamp-pad-top">
+                <span class="stamp-seal safe" aria-hidden="true">✓</span>
+                <span class="key-cap">S</span>
+              </span>
+              <span class="stamp-pad-title">CLEAR · SAFE</span>
+              <span class="stamp-pad-sub">Release genuine alert</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-scam"
+            class="btn-verdict btn-scam ${lastChoice === 'scam' ? 'is-stamped' : lastChoice ? 'is-dimmed' : ''}"
+            ${locked ? 'disabled' : ''}
+          >
+            <span class="stamp-pad-frame">
+              <span class="stamp-pad-top">
+                <span class="stamp-seal scam" aria-hidden="true">✕</span>
+                <span class="key-cap">F</span>
+              </span>
+              <span class="stamp-pad-title">BLOCK · FRAUD</span>
+              <span class="stamp-pad-sub">Quarantine &amp; warn citizen</span>
+            </span>
+          </button>
+        </div>
       </div>
 
       ${feedbackHtml}
