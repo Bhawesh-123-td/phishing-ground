@@ -337,6 +337,10 @@ export class AnalystRigController {
 
   startLoop() {
     if (typeof window === 'undefined') return;
+    if (this.reducedMotion) {
+      this.applyFrame(performance.now());
+      return;
+    }
     const tick = (now) => {
       if (this.destroyed) return;
       this.applyFrame(now);

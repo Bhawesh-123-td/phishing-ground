@@ -3,27 +3,36 @@
 **Game for Good 2026 (CMRIT AI&DS x Intel) — Track 3: Humanity XP**
 
 > **Live Demo:** https://bhawesh-123-td.github.io/phishing-ground/  
-> **Privacy Guarantee:** 100% on-device AI. Messages are scored locally in your browser (ONNX Runtime Web WASM) or on your own `127.0.0.1` OpenVINO server—**never sent to any external server**.
+> **Privacy Guarantee:** 100% on-device AI. Messages are scored locally in your browser (`onnxruntime-web` WASM) or via an optional local `127.0.0.1:8765` Intel OpenVINO server—**zero external APIs, zero cloud calls, zero CDNs**.
 
 ---
 
 ## What It Is
 
-**Phishing Ground** is an interactive scam-defense training game set at the **Cipher Desk**. You play as a junior analyst protecting five everyday citizen personas—from a retired teacher to a first-time UPI user—against realistic SMS, chat, and email scams (in English and Roman-script Hinglish) mixed with legitimate look-alike alerts.
+**Phishing Ground — Cipher Desk** is a story-driven cybersecurity investigation game inspired by fixed-camera desk games (*Papers, Please*), multi-world progression maps, and consequential storytelling. You play as night analyst **Cris**, protecting citizens from realistic SMS, WhatsApp/Chat, and email scams (English and Roman-script Hinglish) mixed with legitimate look-alike alerts.
 
-### Key Gameplay & AI Features
-- **5 Citizen Levels:** (1) Fake KYC & Bank Alerts, (2) UPI Collect & OTP Traps, (3) Prize/Loan/Job-Task Scams, (4) Courier/Customs & Authority Scams, and (5) Mixed Boss Level.
-- **Fast, Accessible Decisions:** Pick **SAFE (`S`)** or **SCAM (`F`)**, optionally tag up to 2 red flags (`1`–`6`), with an optional per-message timer, streak multipliers, and a live citizen savings meter.
-- **On-Device AI Co-pilot (`Scan`, 3 per level):** Runs an exported ONNX classifier directly in the browser via local WebAssembly (`onnxruntime-web`) and explains which words drove the scam risk via **single-call batched word-occlusion**.
-- **Adaptive Scammer AI:**
-  1. **Family Sampler:** Softmax over your per-family error rate + exploration bonus so you keep practicing the scam types you miss most.
-  2. **Mutation Engine (`m in [0, 1]`):** Applies urgency rewording, fictional shortener-style links, Hinglish phrasing, emoji padding, leetspeak, and keyword letter-spacing. `m` rises when recent accuracy exceeds `80%` and eases below `50%`. High `m` measurably degrades Co-pilot accuracy so players learn to think critically rather than blindly trusting AI.
-- **Learn Cards & Skill Report:** Conservative safety tips between levels (never share OTP/PIN, verify via official app/number, report at `cybercrime.gov.in` or helpline `1930`) plus an end-screen Skill Report (per-family accuracy, false-positive rate, avg decision time, red-flag recall, weakest family advice) and an **Under the Hood** telemetry panel.
-- **Strictly Fictional Content:** All brands, domains (`.example.invalid`, `.example.test`), and phone numbers (`+91-90000-00xxx`, `1800-000-01xx`) are fictional.
+### Complete Player Flow
+`Black Screen` → `5-Scene Opening Cinematic` → `Main Menu Hub` → `Scrollable 10-Node Campaign Map` → `Mission Briefing` → `16-Beat Seated Workstation Arrival` → `Fixed-Camera Interactive Desk` → `Results, Stars, Ranks & Skill Report`
+
+### Campaign & Mission Architecture
+- **5 Handcrafted Opening Cases (Levels 1–5):**
+  1. **Elena Rao** (Retired Teacher) — *Fake KYC & Bank Alerts* (`Standard Investigation`)
+  2. **Zayn Kapoor + Arav** (College Student & Roommate) — *UPI Collect & OTP Traps* (`Multi-Citizen Protection`)
+  3. **Vikram Shah** (Shopkeeper) — *Prize, Loan & Job-Task Scams* (`Evidence Hunt`)
+  4. **Rohan Das** (Gig Delivery Rider) — *Courier, Customs & Authority Scams* (`Time Pressure · 15s`)
+  5. **Maya Sen** (First-Time UPI User) — *Mixed Multi-Channel Surge* (`Mid-Shift Boss · SMS → Chat → Email`)
+- **Lazy Offline Constrained Procedural Expansion (Levels 6–50 + Endless 51+):**
+  - **5 Core Worlds × 10 Levels (`1–50`):** *World 1: First Contact (`1–10`)*, *World 2: Digital Streets (`11–20`)*, *World 3: Bank District (`21–30`)*, *World 4: Identity Crisis (`31–40`)*, *World 5: Dark Network (`41–50`)*, followed by unlimited **World 6+ Endless Sectors (`51+`)**.
+  - **Lazy Generation & Persistence:** Browsing the Campaign Map or Settings uses lightweight read-only previews (`getLevelPreview`). Full procedural missions are generated, validated (`src/game/mission_validator.js`), and cached in `localStorage` (`v3` save format with safe `v1/v2 → v3` migration and corrupt-save recovery) only when you open an unlocked briefing or start that level, so your measured weak scam families shape future cases and browser reloads preserve exact mission rosters.
+  - **Strict Validation & Safe Fallback:** Rejects missing schema fields, duplicate signatures, non-fictional URLs, ambiguous scams without observable clues, contradictory safe messages, and malformed Boss stages, with a deterministic validated fallback so players can never get soft-locked.
+- **8 Distinct Mission Mechanics:** `Standard Investigation`, `Evidence Hunt`, `Time Pressure`, `Multi-Channel Investigation`, `Identity Verification` (+20 pts sender-audit bonus), `Multi-Citizen Protection`, `Network Investigation` (cross-alert threat pattern linking), and 3-Stage `World Boss` (`SMS → Chat → Email`), each with an evaluated **Bonus Objective (+150 pts)**.
+- **7 Interactive Desk Objects:** Laptop (active message terminal, flags & verdicts), Desk Lamp (Settings & Intel Under the Hood), Glowing Blue Mouse (On-Device AI Scan), Diegetic Desk Smartphone (SMS/Chat Caller-ID Interceptor), Wireless Keyboard (Hotkey & Mutation Telemetry Console), Field Evidence Notebook, and Citizen Case Dossier.
+- **Mechanical Recurring Citizen Consequences:** Protecting citizens builds persistent `citizenTrust` (`>= 75%` unlocks **Ally Intel Bonus**: `+1` AI Scan & `-0.04` starting obfuscation on later cases). Compromised citizens trigger **Syndicate Escalation** (`+0.08` obfuscation) until you contain the ring in a follow-up recovery case (`+30%` trust restored).
+- **Strictly Fictional Content:** Every brand, domain (`.example.invalid`, `.example.test`), and phone number (`+91-90000-00xxx`, `1800-000-01xx`) is fictional.
 
 ---
 
-## Architecture
+## Architecture & Four-Layer AI Separation
 
 ```mermaid
 flowchart LR
@@ -37,56 +46,66 @@ flowchart LR
   end
 
   subgraph Browser["Static Hosted Game (Vite + Vanilla JS, Zero External CDNs)"]
-    UI["Cipher Desk UI\n(5 Levels + Sampler + Mutator)"] --> FJ["src/ai/features.js\n(bit-identical FNV-1a 8192-d)"]
+    UI["Cipher Desk UI\n(Cinematic -> Menu -> Map -> Desk)"] --> CM["Lazy Procedural Generator\n+ Strict Validator + v3 Save"]
+    UI --> EV["Rule-Based Forensics\n(Zero-Leak Observable Checks)"]
+    UI --> FJ["src/ai/features.js\n(bit-identical FNV-1a 8192-d)"]
     FJ --> ORT["onnxruntime-web (Local WASM)\npublic/ort/*.wasm"]
     ONNX --> ORT
-    ORT --> OCC["Batched Word-Occlusion\n(1 tensor call per Scan)"]
+    ORT --> OCC["Single-Batch Word Occlusion\n(Approximate Sensitivity)"]
     BJ --> UTH["Under the Hood Panel\n& Skill Report"]
   end
 
-  subgraph LocalOpt["Optional Local Engine (SHOULD)"]
+  subgraph LocalOpt["Optional Local Engine (Localhost Only)"]
     SRV["server/app.py (FastAPI)\n127.0.0.1:8765 OpenVINO CPU"]
   end
 
   UI -. "localhost /health toggle" .-> SRV
 ```
 
+The game explicitly separates four distinct decision layers (and never conflates heuristic sensitivity with ground truth):
+1. **On-Device Model Prediction:** `scam_detector.onnx` outputs validated 6-class probabilities and scam risk % locally in Browser WASM (or local OpenVINO CPU).
+2. **Occlusion Sensitivity (Approximate):** Single-word removal runs as one batched inference call to estimate how much each token shifts *this classifier's probability*—presented honestly as a local perturbation heuristic, not causal proof.
+3. **Rule-Based Forensics (`src/game/evidence.js`):** Deterministic sender, domain, URL, callback-phone, disclaimer, and coercion checks that inspect strictly observable message properties and **never read `message.is_scam`**.
+4. **Human Verdict:** The player makes the final **SAFE (`S`)** or **SCAM (`F`)** call and tags up to 2 red flags (`1`–`6`).
+
 ---
 
-## How to Run Locally (Windows PowerShell)
+## How to Run & Test Locally (Windows PowerShell)
 
 ### Prerequisites
 - **Node.js** (LTS 20/22 recommended; tested on Node `v25.2.1`, npm `11.6.2`)
-- **Python 3.10–3.12** (tested on Python `3.11.16`) for training, parity tests, benchmarks, and optional local OpenVINO server.
+- **Python 3.10–3.12** (tested on Python `3.11.16`) for model training, Python parity tests, Intel benchmarks, and optional local OpenVINO server.
 
-### 1. Play the Game (Static Frontend Only — No Python Needed)
+### 1. Play & Test the Frontend (No Python Required)
 ```powershell
-cd phishing-ground
+Set-Location "phishing-ground"
 npm install
+npm test
 npm run dev
 ```
-Open the local URL printed by Vite (`http://localhost:5173/`). `postinstall` / `predev` automatically copies the ONNX Runtime Web `.wasm` and `.mjs` files into `public/ort/` so everything loads locally with zero CDN calls.
+- `postinstall` / `predev` / `prebuild` automatically stage local `onnxruntime-web` `.wasm` and `.mjs` files into `public/ort/` so zero external CDN requests occur.
+- `npm test` runs all four JavaScript test suites via `training/run_all_tests.mjs`:
+  - `training/test_parity.mjs` (Python ↔ JS FNV-1a 8192-d feature parity)
+  - `training/test_ortweb_node.mjs` (Python ORT ↔ `onnxruntime-web` WASM parity + batched occlusion)
+  - `training/test_game_core.mjs` (adaptive sampler, mutator, scoring, external-URL audit)
+  - `training/test_campaign.mjs` (lazy generation, zero-leak 204-message forensics, strict validator, 3-stage Boss waves, safe fallback, `v2 → v3` save migration & corrupt recovery, mechanical ally/recovery modifiers, bonus objectives, `OnDeviceScorer` validation, W1–W6 endless persistence)
 
-To create a static production build (`dist/`) for Netlify or GitHub Pages:
+### 2. Build & Deploy (Static GitHub Pages / Netlify)
 ```powershell
 npm run build
 npm run preview
 ```
-See [docs/DEPLOY.md](docs/DEPLOY.md) for step-by-step free deployment instructions and the post-deploy checklist.
+GitHub Pages deploys automatically on pushes to `main` via `.github/workflows/deploy.yml` with Vite `base: './'`. See [docs/DEPLOY.md](docs/DEPLOY.md) for deployment checklists.
 
-### 2. Optional: Python Environment, Tests & Local OpenVINO Server
+### 3. Optional: Python Tests, Benchmarks & Local OpenVINO Server
 ```powershell
-cd phishing-ground
 python -m venv .venv
 .\.venv\Scripts\pip.exe install -r training/requirements.txt -r intel/requirements.txt
 
-# Run Python <-> JS feature parity, ORT-Web parity, and game core checks
+# Python feature parity check
 .\.venv\Scripts\python.exe training/test_parity.py
-node training/test_parity.mjs
-node training/test_ortweb_node.mjs
-node training/test_game_core.mjs
 
-# Optional: start the local OpenVINO FastAPI server (unlocks Engine toggle on localhost)
+# Start optional local OpenVINO CPU server (unlocks Engine toggle on localhost)
 .\.venv\Scripts\python.exe server/app.py
 ```
 
@@ -94,7 +113,7 @@ node training/test_game_core.mjs
 
 ## Measured Results
 
-All numbers below were measured directly on this machine (`Intel(R) Core(TM) i7-8550U CPU @ 1.80GHz`, Windows, Python `3.11.16`, `scikit-learn 1.9.1`, `onnxruntime 1.32.0`, `onnxruntime-web 1.31.1`, `openvino 2026.5.1`). Full artifacts live in [eval/results.json](eval/results.json) and [public/benchmarks.json](public/benchmarks.json).
+All numbers below come directly from [eval/results.json](eval/results.json) and [public/benchmarks.json](public/benchmarks.json), measured on this machine (`Intel(R) Core(TM) i7-8550U CPU @ 1.80GHz`, Windows, Python `3.11.16`, `scikit-learn 1.9.1`, `onnxruntime 1.32.0`, `onnxruntime-web 1.31.1`, `openvino 2026.5.1`).
 
 ### 1. Feature & Runtime Parity
 | Check | Scope | Max Abs Diff | Argmax Mismatches |
@@ -102,29 +121,29 @@ All numbers below were measured directly on this machine (`Intel(R) Core(TM) i7-
 | Python vs JS FNV-1a 8192-d features | 10 shared fixtures (ASCII, Hinglish, `₹`, emojis) | `0.00e+00` | — |
 | `scikit-learn` vs Python ONNX Runtime | Batches 1, 8, 32 + 1,200 test + 60 wild | `2.98e-07` | `0` |
 | Python ORT vs `onnxruntime-web` (WASM) | 60 hand-written wild messages | `2.38e-07` | `0` |
-| Python ORT vs OpenVINO CPU (FP32 IR) | 60 hand-written wild messages | `2.38e-07` | `0` |
+| Python ORT vs OpenVINO CPU (FP32 IR) | 60 hand-written wild messages | `2.384e-07` | `0` |
 
-### 2. Classification Accuracy (Template-Level Split & Wild Set)
+### 2. Classification Accuracy (Template-Level Split & Hand-Written Wild Set)
 | Evaluation Set | Count | 6-Class Acc | 6-Class Macro-F1 | Binary Scam Acc | Legit FPR | Scam Evasion (`m=0`) |
 |---|---:|---:|---:|---:|---:|---:|
 | **Unseen-Template Test** (55 unseen templates, 0 overlap) | 1,200 | `0.9283` | `0.9277` | `0.9650` | `0.0000` | `0.0420` |
 | **Hand-Written Wild Eval** (non-template) | 60 | `0.9833` | `0.9833` | `1.0000` | `0.0000` | `0.0000` |
 
 ### 3. Adversarial Mutation Evasion Sweep (`m = 0, 0.5, 1.0`)
-Share of scam messages misclassified as `safe_legit` (`argmax == safe_legit`) using the exact in-game mutator (`src/game/mutator.js`):
+Share of scam messages misclassified as `safe_legit` (`argmax == safe_legit`) using the exact in-game mutator (`src/game/mutator.js`, `seed = 20260401`, recorded in `eval/results.json`):
 
 | Scam Evaluation Set | `m = 0.0` | `m = 0.5` | `m = 1.0` | Mean Scam Risk (`m=0 -> 1`) |
 |---|---:|---:|---:|---:|
-| **Unseen-Template Scams** (`n = 1,000`) | `4.2%` (`0.0420`) | `8.8%` (`0.0880`) | `21.5%` (`0.2150`) | `0.9315 -> 0.8038` |
-| **Hand-Written Wild Scams** (`n = 50`) | `0.0%` (`0.0000`) | `2.0%` (`0.0200`) | `14.0%` (`0.1400`) | `0.9521 -> 0.8406` |
+| **Unseen-Template Scams** (`n = 1,000`) | `4.2%` (`0.0420`) | `9.4%` (`0.0940`) | `22.2%` (`0.2220`) | `0.9315 -> 0.8071` |
+| **Hand-Written Wild Scams** (`n = 50`) | `0.0%` (`0.0000`) | `2.0%` (`0.0200`) | `18.0%` (`0.1800`) | `0.9521 -> 0.8340` |
 
 ---
 
 ## Intel Technology Integration
 
-1. **Pure Core-ONNX Export for OpenVINO Compatibility:** `LogisticRegression` via `skl2onnx` emits `ai.onnx.ml.LinearClassifier`, which OpenVINO's ONNX frontend does not natively convert. We trained a lightweight 2-layer `MLPClassifier` (`8192 -> 64 -> 6`, `2,099,889` bytes) and stripped the trivial `[0..5]` `ArrayFeatureExtractor` lookup so `scam_detector.onnx` uses **pure core `ai.onnx` ops** (`Cast`, `MatMul`, `Add`, `Relu`, `Softmax`, `Identity`, `ArgMax`, `Reshape`).
-2. **OpenVINO IR Conversion & Parity Verification:** [intel/benchmark_openvino.py](intel/benchmark_openvino.py) converts `scam_detector.onnx` to FP32 OpenVINO IR (`intel/ir/scam_detector.xml`/`.bin`), verifies exact probability parity against ONNX Runtime CPU (`max_prob_diff = 2.38e-07`, `0` argmax mismatches), and queries OpenVINO `FULL_DEVICE_NAME`.
-3. **Honest CPU Benchmark Comparison** (measured on `Intel(R) Core(TM) i7-8550U CPU @ 1.80GHz`, warmed up, 200–400 repetitions):
+1. **Pure Core-ONNX Export for OpenVINO Compatibility:** `LogisticRegression` via `skl2onnx` emits `ai.onnx.ml.LinearClassifier`, which OpenVINO's ONNX frontend does not natively convert. We trained a lightweight 2-layer `MLPClassifier` (`8192 -> 64 -> 6`, `2,099,889` bytes) using **pure core `ai.onnx` ops** (`Cast`, `MatMul`, `Add`, `Relu`, `Softmax`, `Identity`, `ArgMax`, `Reshape`).
+2. **OpenVINO IR Conversion & Parity Verification:** [intel/benchmark_openvino.py](intel/benchmark_openvino.py) converts `scam_detector.onnx` to FP32 OpenVINO IR (`intel/ir/scam_detector.xml`/`.bin`), verifies exact probability parity against ONNX Runtime CPU (`max_prob_abs_diff = 2.384e-07`, `0` argmax mismatches), and reads `FULL_DEVICE_NAME` from OpenVINO device properties.
+3. **Honest CPU Benchmark Comparison** (`Intel(R) Core(TM) i7-8550U CPU @ 1.80GHz`, warmed up, 200–400 repetitions):
 
 | Batch Size | ORT CPU p50 / p95 | ORT Throughput (p50) | OpenVINO CPU p50 / p95 | OpenVINO Throughput (p50) | OpenVINO vs ORT (p50) |
 |---:|---:|---:|---:|---:|---:|
@@ -132,31 +151,25 @@ Share of scam messages misclassified as `safe_legit` (`argmax == safe_legit`) us
 | **8** | `0.120 ms` / `0.179 ms` | `66,473 msgs/s` | `1.080 ms` / `1.213 ms` | `7,406 msgs/s` | `0.11x` |
 | **32** | `0.266 ms` / `0.531 ms` | `120,301 msgs/s` | `1.332 ms` / `3.081 ms` | `24,029 msgs/s` | `0.20x` |
 
-> **Honest Result:** On this small 2-layer dynamic-batch MLP, OpenVINO CPU was **not faster** than ONNX Runtime CPU on p50 latency because per-call dynamic-shape dispatch overhead dominates tiny MatMuls. Both run in ~`0.1–1.5 ms` per batch on Intel CPU, and this finding is reported transparently in `public/benchmarks.json` and the in-game **Under the Hood** panel.
-4. **Optional Local OpenVINO Server:** [server/app.py](server/app.py) serves the OpenVINO CPU model on `127.0.0.1:8765`. When running locally, the game detects `/health` and unlocks the **Browser WASM / Local OpenVINO** Engine toggle; on static hosted builds, the toggle stays disabled with an explanatory tooltip and zero extra network requests.
+> **Honest Result:** For this small 2-layer dynamic-batch MLP, OpenVINO CPU was **not faster** than ONNX Runtime CPU on p50 latency because per-call dynamic-shape dispatch overhead dominates tiny MatMuls. Both execute in ~`0.08–1.5 ms` per batch on Intel CPU, and this finding is displayed transparently in `public/benchmarks.json` and the in-game **Under the Hood** panel.
+4. **Hosted vs Local Clarity:** On static GitHub Pages builds, inference runs strictly via Browser WASM (`onnxruntime-web`) and the Local OpenVINO toggle stays disabled with an explanatory tooltip—never probing `127.0.0.1` from remote origins.
 
-### How to Reproduce Benchmarks & Evals
+### Reproducing Benchmarks & Evals
 ```powershell
-cd phishing-ground
-# 1. Regenerate dataset & retrain/export ONNX model
 .\.venv\Scripts\python.exe data/generator.py
 .\.venv\Scripts\python.exe training/train.py
-
-# 2. Run OpenVINO conversion, parity check, and CPU benchmarks -> public/benchmarks.json
 .\.venv\Scripts\python.exe intel/benchmark_openvino.py
-
-# 3. Run adversarial mutation evasion sweep (m = 0, 0.5, 1.0) -> eval/results.json
 node training/eval_evasion.mjs
 ```
 
 ---
 
-## Limitations (Honest Assessment)
-- **Synthetic Training Distribution:** The model is trained on 275 authored templates (split cleanly by template). Real-world scammers invent novel phrasing outside these patterns.
-- **Linkless Hinglish & Calm Social Engineering:** On the unseen-template test set, 42/1,000 scams slipped past at `m = 0`—specifically calm, linkless authority impersonation and Hinglish OTP requests without URLs.
-- **Adversarial Obfuscation:** High mutation (`m = 1.0`: leetspeak + letter spacing) raises evasion to `21.5%` on unseen templates (`14.0%` on wild scams), reinforcing why the AI Co-pilot is an assistant rather than an oracle.
-- **Initial Download Size:** First load downloads ~17 MB (the local ONNX Runtime WASM binary + 2.1 MB ONNX model) so the game works without any external CDN.
-- **No Cloud Telemetry:** Progress and Skill Report live in browser memory for the current shift and reset on page reload.
+## Known Limitations (Honest Assessment)
+- **Constrained Procedural vs Generative LLM:** Missions beyond Level 5 (`6–50` and `51+`) use an offline deterministic procedural mission generator + strict validator drawing from the curated 204-message fictional bank—NOT an external LLM API. This keeps hosting 100% static, free, offline-safe, and key-free, at the tradeoff of bounded template/message pool variety over very long endless runs.
+- **Synthetic Training Distribution:** The ONNX classifier is trained on 275 authored fictional templates (split strictly by template). Novel real-world scam phrasing outside this distribution may score inaccurately.
+- **Adversarial Obfuscation:** High mutation (`m = 1.0`) increases unseen-template scam evasion from `4.2%` to `22.2%` (`0.0% → 18.0%` on wild scams), reinforcing why human inspection remains essential.
+- **First-Load WASM Payload:** Initial visit downloads ~17 MB (local ONNX Runtime WASM binary + 2.1 MB ONNX model) so the game runs without external CDNs.
+- **Browser-Local Save Storage:** Campaign unlocks, stars, trust, achievements, and generated missions persist across refreshes in browser `localStorage` (`pg_campaign_save_v1`, v3) and are not synced across separate devices.
 
 ---
 

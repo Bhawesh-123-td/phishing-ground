@@ -164,7 +164,6 @@ const state = {
 
 let timerHandle = null;
 let openingRigCtrl = null;
-let liveRigCtrl = null;
 const BANK_BY_ID = new Map(MESSAGE_BANK.map((m) => [m.id, m]));
 
 function getCurrentMission() {
@@ -176,20 +175,6 @@ function destroyDeskRigs() {
     openingRigCtrl.destroy();
     openingRigCtrl = null;
   }
-  if (liveRigCtrl) {
-    liveRigCtrl.destroy();
-    liveRigCtrl = null;
-  }
-}
-
-function computeLiveRigState() {
-  if (state.deskOpeningActive) return 'idle';
-  if (state.scanning) return 'scanning';
-  if (state.feedback) return state.feedback.verdictCorrect ? 'celebrating' : 'concerned';
-  if (state.inspectedSender || state.inspectedLinks) return 'mouse';
-  if (state.inspectorOpen) return 'reading';
-  if (state.casePhase === 'arriving') return 'alert';
-  return 'typing';
 }
 
 function escapeHtml(str) {
@@ -510,6 +495,7 @@ function launchCinematicIntro() {
   if (!root) return;
   mountCinematicStage(root, {
     initialStance: state.chosenStance,
+    reducedMotion: state.reducedMotion,
     getMuted: () => state.soundMuted,
     onMuteToggle: () => {
       state.soundMuted = !state.soundMuted;
@@ -1172,13 +1158,17 @@ function renderDeskDispatchBeacon() {
 function renderDeskOpeningOverlay() {
   if (!state.deskOpeningActive) return '';
   const level = getCurrentMission();
+  const charUrl = resolveAssetUrl('assets/character-analyst.jpg');
   return `
     <section class="desk-opening-overlay" id="desk-opening-overlay" aria-label="Cris workstation arrival sequence">
       <div class="desk-opening-card">
         <div class="uth-row-between">
-          <div>
-            <span class="level-tag">CASE ${level.id < 10 ? `0${level.id}` : level.id} · STATION BOOT</span>
-            <h3 style="margin:0.12rem 0 0;font-size:1rem;">${escapeHtml(level.title)} — ${escapeHtml(level.personaName)}</h3>
+          <div style="display:flex;align-items:center;gap:0.65rem;">
+            <img src="${charUrl}" alt="Cris" class="campaign-cris-thumb" />
+            <div>
+              <span class="level-tag">CASE ${level.id < 10 ? `0${level.id}` : level.id} · STATION BOOT</span>
+              <h3 style="margin:0.12rem 0 0;font-size:1rem;">${escapeHtml(level.title)} — ${escapeHtml(level.personaName)}</h3>
+            </div>
           </div>
           <button type="button" id="skip-desk-entry-btn" class="btn-chip">Skip Entry ⏭</button>
         </div>
@@ -1490,6 +1480,7 @@ function renderCharacterReactionDock() {
     <aside class="char-reaction-dock ${moodClass}" aria-label="Cris live analyst status">
       <div class="char-portrait-wrap">
         <img src="${charUrl}" alt="Cris at Cipher Desk" class="char-portrait-img" />
+        <span class="char-scan-beam" aria-hidden="true"></span>
         <span class="char-status-chip">${moodText}</span>
       </div>
       <div style="min-width:0;flex:1;">
@@ -2510,15 +2501,6 @@ function render() {
           },
         );
       }
-    }
-    if (document.getElementById('live-rig-svg')) {
-      if (!liveRigCtrl || liveRigCtrl.destroyed) {
-        liveRigCtrl = new AnalystRigController('live-rig', {
-          reducedMotion: state.reducedMotion,
-        });
-      }
-      liveRigCtrl.reducedMotion = state.reducedMotion;
-      liveRigCtrl.setState(computeLiveRigState());
     }
   } else {
     destroyDeskRigs();

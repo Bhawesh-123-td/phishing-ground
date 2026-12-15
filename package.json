@@ -10,7 +10,8 @@
     "dev": "vite",
     "prebuild": "node scripts/stage-ort.mjs",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node training/run_all_tests.mjs"
   },
   "devDependencies": {
     "vite": "^6.3.5"

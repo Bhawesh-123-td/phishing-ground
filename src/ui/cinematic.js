@@ -44,7 +44,7 @@ export function markIntroSeen() {
 
 export function renderBlackScreenHtml(seenBefore = false, muted = false) {
   return `
-    <div class="black-screen" id="black-entry" role="button" tabindex="0" aria-label="Click to start Phishing Ground">
+    <div class="black-screen" id="black-entry" role="region" aria-label="Phishing Ground title screen">
       <div class="black-ambient-ring" aria-hidden="true"></div>
       <button
         type="button"
@@ -336,7 +336,14 @@ function buildSceneInnerHtml(scene) {
 
 export function mountCinematicStage(
   container,
-  { onComplete, onStanceChosen, onMuteToggle, getMuted, initialStance = null } = {},
+  {
+    onComplete,
+    onStanceChosen,
+    onMuteToggle,
+    getMuted,
+    initialStance = null,
+    reducedMotion: reducedMotionOpt = false,
+  } = {},
 ) {
   stopCinematicLoop();
   markIntroSeen(); // Allow fast-skipping cleanly if user replays or returns later
@@ -424,11 +431,12 @@ export function mountCinematicStage(
   let captionWords = [];
   let captionWordPos = 0;
 
-  // Parallax mouse state
-  const reducedMotion =
+  // Respect both in-game Reduced Motion setting and OS media preference
+  const osReducedMotion =
     typeof window !== 'undefined' &&
     window.matchMedia &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotion = Boolean(reducedMotionOpt || osReducedMotion);
   let targetPx = 0;
   let targetPy = 0;
   let curPx = 0;
