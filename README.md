@@ -70,44 +70,111 @@ The game explicitly separates four distinct decision layers (and never conflates
 
 ---
 
-## How to Run & Test Locally (Windows PowerShell)
+## How to Run Locally
 
 ### Prerequisites
-- **Node.js** (LTS 20/22 recommended; tested on Node `v25.2.1`, npm `11.6.2`)
-- **Python 3.10–3.12** (tested on Python `3.11.16`) for model training, Python parity tests, Intel benchmarks, and optional local OpenVINO server.
+- **Git** (to clone the repository)
+- **Node.js LTS** (v20 or v22 recommended; tested on Node `v25.2.1`, npm `11.6.2`)
+- **Python 3.10–3.12** *(optional — only needed for the local Intel OpenVINO server, model retraining, Python parity tests, and CPU benchmarks; tested on Python `3.11.16`)*
 
-### 1. Play & Test the Frontend (No Python Required)
+---
+
+### Option A — Quick Start: Play in Browser (Browser WASM, No Python Needed)
+
+#### Windows (PowerShell)
 ```powershell
-Set-Location "phishing-ground"
+git clone https://github.com/Bhawesh-123-td/phishing-ground.git
+Set-Location phishing-ground
 npm install
-npm test
 npm run dev
 ```
-- `postinstall` / `predev` / `prebuild` automatically stage local `onnxruntime-web` `.wasm` and `.mjs` files into `public/ort/` so zero external CDN requests occur.
-- `npm test` runs all four JavaScript test suites via `training/run_all_tests.mjs`:
-  - `training/test_parity.mjs` (Python ↔ JS FNV-1a 8192-d feature parity)
-  - `training/test_ortweb_node.mjs` (Python ORT ↔ `onnxruntime-web` WASM parity + batched occlusion)
-  - `training/test_game_core.mjs` (adaptive sampler, mutator, scoring, external-URL audit)
-  - `training/test_campaign.mjs` (lazy generation, zero-leak 204-message forensics, strict validator, 3-stage Boss waves, safe fallback, `v2 → v3` save migration & corrupt recovery, mechanical ally/recovery modifiers, bonus objectives, `OnDeviceScorer` validation, W1–W6 endless persistence)
 
-### 2. Build & Deploy (Static GitHub Pages / Netlify)
+#### macOS / Linux (Bash / Zsh)
+```bash
+git clone https://github.com/Bhawesh-123-td/phishing-ground.git
+cd phishing-ground
+npm install
+npm run dev
+```
+
+1. Open the local URL printed by Vite (default: **`http://localhost:5173/`**).
+2. `npm install` and `npm run dev` automatically run `scripts/stage-ort.mjs`, copying the local `onnxruntime-web` `.wasm` and `.mjs` files into `public/ort/` so the AI classifier runs 100% offline with zero external CDN requests.
+3. Click **`CLICK TO START`** to launch the opening cinematic, then pick **Start First Shift** or **Campaign Map**.
+
+---
+
+### Option B — Run Locally with the Intel OpenVINO CPU Server
+
+Running the optional FastAPI server binds strictly to **`127.0.0.1:8765`** so messages stay completely on your machine while unlocking the **Local OpenVINO** inference engine toggle in-game.
+
+#### Step 1: Create the Python virtual environment & install packages
+
+**Windows (PowerShell):**
+```powershell
+Set-Location phishing-ground
+python -m venv .venv
+.\.venv\Scripts\pip.exe install -r training/requirements.txt -r intel/requirements.txt
+```
+
+**macOS / Linux:**
+```bash
+cd phishing-ground
+python3 -m venv .venv
+./.venv/bin/pip install -r training/requirements.txt -r intel/requirements.txt
+```
+
+#### Step 2: Start both the OpenVINO server and the game (use two terminals)
+
+- **Terminal 1 — Local Intel OpenVINO CPU Server (`127.0.0.1:8765`):**
+  ```powershell
+  # Windows PowerShell
+  .\.venv\Scripts\python.exe server/app.py
+  ```
+  ```bash
+  # macOS / Linux
+  ./.venv/bin/python server/app.py
+  ```
+  Verify it is healthy by opening `http://127.0.0.1:8765/health` (returns `{"status": "ok", "engine": "openvino", ...}`).
+
+- **Terminal 2 — Game Frontend (`http://localhost:5173/`):**
+  ```powershell
+  npm run dev
+  ```
+- Open **`http://localhost:5173/`** in your browser. The app automatically detects `127.0.0.1:8765/health` and enables **Local OpenVINO**. You can switch between **Browser WASM** and **Local OpenVINO** anytime via **Desk Lamp (or Main Menu) → Settings & Under the Hood**.
+
+---
+
+### Running Tests Locally
+
+#### All JavaScript Suites (Single Command)
+```powershell
+npm test
+```
+Runs all four automated suites via `training/run_all_tests.mjs`:
+- `training/test_parity.mjs` — Python ↔ JS FNV-1a 8192-d feature parity
+- `training/test_ortweb_node.mjs` — Python ORT ↔ `onnxruntime-web` WASM parity + single-batch occlusion
+- `training/test_game_core.mjs` — adaptive sampler, mutator, scoring, external-URL audit
+- `training/test_campaign.mjs` — lazy generation, zero-leak 204-message forensics, strict validator, 3-stage Boss waves, safe fallback, `v2 → v3` save migration & corrupt recovery, mechanical ally/recovery modifiers, bonus objectives, `OnDeviceScorer` validation, W1–W6 endless persistence
+
+#### Python Feature Parity Check (Optional)
+```powershell
+.\.venv\Scripts\python.exe training/test_parity.py
+```
+
+---
+
+### Production Build & Local Preview
 ```powershell
 npm run build
 npm run preview
 ```
-GitHub Pages deploys automatically on pushes to `main` via `.github/workflows/deploy.yml` with Vite `base: './'`. See [docs/DEPLOY.md](docs/DEPLOY.md) for deployment checklists.
+`npm run build` outputs a fully static bundle into `dist/` (Vite `base: './'`). GitHub Pages deploys automatically on pushes to `main` via `.github/workflows/deploy.yml`. See [docs/DEPLOY.md](docs/DEPLOY.md) for hosting checklists.
 
-### 3. Optional: Python Tests, Benchmarks & Local OpenVINO Server
-```powershell
-python -m venv .venv
-.\.venv\Scripts\pip.exe install -r training/requirements.txt -r intel/requirements.txt
-
-# Python feature parity check
-.\.venv\Scripts\python.exe training/test_parity.py
-
-# Start optional local OpenVINO CPU server (unlocks Engine toggle on localhost)
-.\.venv\Scripts\python.exe server/app.py
-```
+### Troubleshooting
+- **Port `5173` already in use:** Run `npm run dev -- --port 5174` and open `http://localhost:5174/`.
+- **Local OpenVINO toggle stays disabled:** Confirm you opened `http://localhost:5173/` (not the live GitHub Pages URL), that `server/app.py` is running in Terminal 1, and click **Re-check /health** inside **Settings → Under the Hood**.
+- **AI Scan reports missing WASM files:** Run `npm run stage:ort` to copy the local `onnxruntime-web` WASM assets into `public/ort/`.
+- **Reset saved campaign progress:** Open **Lamp / Main Menu → Settings → Reset Campaign Progress** (or clear `localStorage` key `pg_campaign_save_v1`).
 
 ---
 
