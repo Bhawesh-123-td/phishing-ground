@@ -1,7 +1,7 @@
 import './style.css';
 import MESSAGE_BANK from './data/game_messages.json';
 import { FAMILY_LABELS, LEVELS, RED_FLAGS } from './game/levels.js';
-import { getBossStageForSlot } from './game/campaign.js';
+import { LEVELS_PER_WORLD, getBossStageForSlot } from './game/campaign.js';
 import { getOrCreateMission } from './game/campaign_manager.js';
 import { computeAnalystRank, computeMissionStars } from './game/stars.js';
 import {
@@ -24,6 +24,7 @@ import { mutateMessage, updateMutationIntensity } from './game/mutator.js';
 import {
   getAudioSettings,
   isMuted,
+  playBossAlert,
   playCorrect,
   playEvidenceFound,
   playIntroCue,
@@ -46,7 +47,8 @@ import { OnDeviceScorer } from './ai/scorer.js';
 import { loadBenchmarksJson, renderUnderTheHoodPanel } from './ui/under_the_hood.js';
 import { renderLearnCard, renderSkillReportScreen } from './ui/skill_report.js';
 import { renderHappyCitizenSvg } from './ui/desk_art.js';
-import { renderCampaignMapHtml } from './ui/campaign_map.js';
+import { renderCampaignMapHtml, renderProfileModalHtml } from './ui/campaign_map.js';
+import { renderMainMenuHtml } from './ui/main_menu.js';
 import { renderMissionBriefingHtml } from './ui/mission_briefing.js';
 import { AnalystRigController, renderAnalystRigSvg } from './ui/analyst_rig.js';
 import {
@@ -77,7 +79,7 @@ const scorer = new OnDeviceScorer();
 const initialSave = loadSave();
 
 const state = {
-  screen: 'black', // 'black' | 'intro' | 'map' | 'briefing' | 'play' | 'level_end' | 'skill_report'
+  screen: 'black', // 'black' | 'intro' | 'menu' | 'map' | 'briefing' | 'play' | 'level_end' | 'skill_report'
   save: initialSave,
   selectedWorldId: 1,
   selectedLevelId: initialSave.unlockedLevel || 1,
@@ -91,9 +93,13 @@ const state = {
   inspectedLinks: false,
   showDossier: false,
   showNotebook: false,
+  showKeyboardModal: false,
+  showPhoneModal: false,
   showSettings: false,
   confirmResetCampaign: false,
   paused: false,
+  identityCheckedBonusGiven: false,
+  networkLinkedCategories: [],
 
   currentLevelId: 1,
   levelIndex: 0,
@@ -223,6 +229,8 @@ function startTimer() {
       state.showSettings ||
       state.showDossier ||
       state.showNotebook ||
+      state.showKeyboardModal ||
+      state.showPhoneModal ||
       state.paused
     ) {
       return;
@@ -345,6 +353,9 @@ function loadNextMessage(playSound = true) {
   state.inspectorOpen = false;
   state.inspectedSender = false;
   state.inspectedLinks = false;
+  state.identityCheckedBonusGiven = false;
+  state.showKeyboardModal = false;
+  state.showPhoneModal = false;
   state.samplerInfo = sampledDist;
   state.selectedFlags = [];
   state.scanOutput = null;
@@ -355,12 +366,18 @@ function loadNextMessage(playSound = true) {
   state.animateStamp = false;
 
   const isEmail = chosenMsg.channel === 'email';
-  state.analystLine = `Alert ${state.messageIndex + 1}/${level.roundSize} arrived for ${level.personaName}. Click the Laptop on the desk to open options, or click the Lamp for Settings.`;
+  const targetObjHint = isEmail ? 'Laptop' : 'Laptop or Desk Phone';
+  state.analystLine = `Alert ${state.messageIndex + 1}/${level.roundSize} arrived for ${level.personaName}. Click the ${targetObjHint} to inspect, or click the Lamp for Settings.`;
 
   stopTimer();
   if (playSound && !state.deskOpeningActive) {
-    if (isEmail) playPing();
-    else playPhoneBuzz();
+    if (level.isBoss && (state.messageIndex === 0 || state.messageIndex === 3 || state.messageIndex === 7)) {
+      playBossAlert();
+    } else if (isEmail) {
+      playPing();
+    } else {
+      playPhoneBuzz();
+    }
   }
 }
 
@@ -392,6 +409,23 @@ function handleLaptopClick() {
 
 let introStarting = false;
 
+function openMainMenu() {
+  stopCinematicLoop();
+  stopTimer();
+  destroyDeskRigs();
+  state.deskOpeningActive = false;
+  state.paused = false;
+  state.showSettings = false;
+  state.showDossier = false;
+  state.showNotebook = false;
+  state.showKeyboardModal = false;
+  state.showPhoneModal = false;
+  state.showProfileModal = false;
+  state.confirmResetCampaign = false;
+  state.screen = 'menu';
+  render();
+}
+
 function openCampaignMap(focusLevelId = null) {
   stopCinematicLoop();
   stopTimer();
@@ -401,11 +435,13 @@ function openCampaignMap(focusLevelId = null) {
   state.showSettings = false;
   state.showDossier = false;
   state.showNotebook = false;
+  state.showKeyboardModal = false;
+  state.showPhoneModal = false;
   state.confirmResetCampaign = false;
   state.mapNotice = '';
   const targetLevel =
     focusLevelId || Math.max(1, state.save.unlockedLevel || 1);
-  state.selectedWorldId = Math.ceil(targetLevel / 5);
+  state.selectedWorldId = Math.ceil(targetLevel / LEVELS_PER_WORLD);
   state.selectedLevelId = targetLevel;
   state.screen = 'map';
   render();
@@ -432,6 +468,8 @@ function openMissionBriefing(levelId) {
   state.showSettings = false;
   state.showDossier = false;
   state.showNotebook = false;
+  state.showKeyboardModal = false;
+  state.showPhoneModal = false;
   state.paused = false;
   state.screen = 'briefing';
   playPaper();
@@ -446,6 +484,8 @@ function launchCinematicIntro() {
   state.showSettings = false;
   state.showDossier = false;
   state.showNotebook = false;
+  state.showKeyboardModal = false;
+  state.showPhoneModal = false;
   state.showProfileModal = false;
   state.screen = 'intro';
   const root = document.getElementById('app');
@@ -462,7 +502,7 @@ function launchCinematicIntro() {
     },
     onComplete: () => {
       introStarting = false;
-      openCampaignMap();
+      openMainMenu();
     },
   });
 }
@@ -493,8 +533,10 @@ function finishDeskOpeningSequence() {
     openingRigCtrl = null;
   }
   state.deskOpeningActive = false;
+  const level = getCurrentMission();
   const isEmail = state.currentMessage?.channel === 'email';
-  if (isEmail) playPing();
+  if (level.isBoss) playBossAlert();
+  else if (isEmail) playPing();
   else playPhoneBuzz();
   render();
 }
@@ -507,6 +549,8 @@ function startLevel(levelNumberOrZeroIdx) {
   state.showSettings = false;
   state.showDossier = false;
   state.showNotebook = false;
+  state.showKeyboardModal = false;
+  state.showPhoneModal = false;
   state.showProfileModal = false;
   state.paused = false;
   state.deskJustEntered = true;
@@ -514,12 +558,14 @@ function startLevel(levelNumberOrZeroIdx) {
   state.levelIndex = levelId - 1;
   const level = getCurrentMission();
   state.selectedLevelId = level.id;
-  state.selectedWorldId = level.worldId || Math.ceil(level.id / 5);
+  state.selectedWorldId = level.worldId || Math.ceil(level.id / LEVELS_PER_WORLD);
   state.screen = 'play';
   state.savings = level.startingSavings;
   state.scansLeft = level.scanBudget;
   state.aiScansThisRound = 0;
   state.roundEvidenceLog = [];
+  state.identityCheckedBonusGiven = false;
+  state.networkLinkedCategories = [];
   state.lastRunResult = null;
   state.newlyUnlockedLevelId = null;
   state.messageIndex = 0;
@@ -629,8 +675,21 @@ function submitVerdict(choice) {
 
 function discoverEvidence(source) {
   if (state.screen !== 'play' || !state.currentMessage) return;
+  const level = getCurrentMission();
   if (source === 'sender') state.inspectedSender = true;
   if (source === 'links') state.inspectedLinks = true;
+
+  let identityBonus = 0;
+  if (
+    level.type === 'identity_verification' &&
+    source === 'sender' &&
+    !state.identityCheckedBonusGiven &&
+    !state.feedback
+  ) {
+    state.identityCheckedBonusGiven = true;
+    identityBonus = 20;
+    state.score += identityBonus;
+  }
 
   const newlyFound = discoverCluesForSource(
     state.currentClues,
@@ -641,12 +700,19 @@ function discoverEvidence(source) {
     for (const c of newlyFound) {
       state.currentCluesFoundIds.push(c.id);
       state.roundEvidenceLog.push({ ...c, messageIndex: state.messageIndex + 1 });
+      if (c.category && !state.networkLinkedCategories.includes(c.category)) {
+        state.networkLinkedCategories.push(c.category);
+      }
     }
     if (!state.feedback) {
       state.score += newlyFound.length * 15;
     }
     playEvidenceFound();
-    state.analystLine = `Logged ${newlyFound.length} new forensic clue${newlyFound.length > 1 ? 's' : ''} in your Evidence Notebook (+${newlyFound.length * 15} pts).`;
+    const totalPts = newlyFound.length * 15 + identityBonus;
+    state.analystLine = `Logged ${newlyFound.length} new forensic clue${newlyFound.length > 1 ? 's' : ''} in your Evidence Notebook (+${totalPts} pts${identityBonus ? ', incl. Identity Audit bonus' : ''}).`;
+  } else if (identityBonus > 0) {
+    playEvidenceFound();
+    state.analystLine = 'Sender identity audited (+20 pts Identity Verification bonus).';
   } else {
     playKeyTap();
   }
@@ -691,6 +757,8 @@ function finalizeMissionRound() {
     evidenceDiscovered,
     aiScansUsed: state.aiScansThisRound,
     peakMutation: state.peakMutation,
+    roundHistory: state.roundHistory,
+    citizenName: level.personaName,
   };
 
   const { newlyUnlockedLevelId, newAchievements } = recordMissionRun(
@@ -907,6 +975,12 @@ function renderDeskHotspots() {
       <button type="button" id="mob-mouse-btn" class="desk-mobile-pill" ${scanDisabled ? 'disabled' : ''}>
         🖱️ AI Scan (${state.scansLeft})
       </button>
+      <button type="button" id="mob-phone-btn" class="desk-mobile-pill ${isArriving && msg.channel !== 'email' ? 'hit-alert' : ''}">
+        📱 Phone
+      </button>
+      <button type="button" id="mob-keyboard-btn" class="desk-mobile-pill">
+        ⌨️ Keys
+      </button>
       <button type="button" id="mob-notebook-btn" class="desk-mobile-pill">
         📓 Notebook (${state.roundEvidenceLog.length})
       </button>
@@ -924,6 +998,7 @@ function renderDeskBgHtml() {
 
 function renderCoordPlaneHitsHtml() {
   if (state.screen !== 'play' || !state.currentMessage) return '';
+  const msg = state.currentMessage;
   const isArriving = state.casePhase === 'arriving';
   const scanDisabled =
     state.scanning || state.scansLeft <= 0 || Boolean(state.feedback) || state.modelStatus === 'error';
@@ -932,6 +1007,7 @@ function renderCoordPlaneHitsHtml() {
     : state.inspectorOpen
       ? '💻 Laptop Open · Click to Hide'
       : '💻 Click Laptop · Open Options';
+  const phoneAlert = isArriving && msg.channel !== 'email';
 
   return `
     <div class="desk-coord-plane desk-hits-plane">
@@ -953,6 +1029,26 @@ function renderCoordPlaneHitsHtml() {
         title="Click the Laptop to open or hide the message and options"
       >
         <span class="hit-label">${laptopLabel}</span>
+      </button>
+
+      <button
+        type="button"
+        id="hit-phone-btn"
+        class="desk-hit hit-phone ${phoneAlert ? 'hit-alert' : state.showPhoneModal ? 'hit-active' : ''}"
+        aria-label="Desk Phone — Inspect SMS and Chat Caller ID"
+        title="Click the Desk Phone to inspect SMS/Chat caller-ID and intercept incoming messages"
+      >
+        <span class="hit-label">${phoneAlert ? '📱 Incoming SMS/Chat' : '📱 Phone · Caller ID'}</span>
+      </button>
+
+      <button
+        type="button"
+        id="hit-keyboard-btn"
+        class="desk-hit hit-keyboard ${state.showKeyboardModal ? 'hit-active' : ''}"
+        aria-label="Wireless Keyboard — Open Triage Shortcut Console"
+        title="Click the Keyboard for hotkeys, mutation telemetry & rapid forensic shortcuts"
+      >
+        <span class="hit-label">⌨️ Keyboard · Shortcuts</span>
       </button>
 
       <button
@@ -1011,12 +1107,18 @@ function renderInspectorWindow() {
         return `<div class="boss-stage-banner"><strong>🔥 ${escapeHtml(st.label)}</strong><span>${escapeHtml(st.brief)}</span></div>`;
       })()
     : level.type === 'speed'
-      ? `<div class="boss-stage-banner" style="background:rgba(30,27,75,0.72);border-color:rgba(125,211,252,0.55);color:#bae6fd;"><strong>⚡ SPEED DISPATCH (${secLimit}s/alert)</strong><span>Triage fast before courier scams trap ${escapeHtml(level.personaName.split(' ')[0])}.</span></div>`
+      ? `<div class="boss-stage-banner" style="background:rgba(30,27,75,0.72);border-color:rgba(125,211,252,0.55);color:#bae6fd;"><strong>⚡ TIME PRESSURE (${secLimit}s/alert)</strong><span>Triage fast before scams trap ${escapeHtml(level.personaName.split(' ')[0])}.</span></div>`
       : level.type === 'evidence'
-        ? `<div class="boss-stage-banner" style="background:rgba(12,32,46,0.72);border-color:rgba(56,189,248,0.55);color:#bae6fd;"><strong>🔎 EVIDENCE COLLECTION</strong><span>Notebook Clues: ${state.roundEvidenceLog.length} / ${level.evidenceTarget || 4} target (+15 pts/clue)</span></div>`
+        ? `<div class="boss-stage-banner" style="background:rgba(12,32,46,0.72);border-color:rgba(56,189,248,0.55);color:#bae6fd;"><strong>🔎 EVIDENCE HUNT</strong><span>Notebook Clues: ${state.roundEvidenceLog.length} / ${level.evidenceTarget || 4} target (+15 pts/clue)</span></div>`
         : level.type === 'multi_channel'
-          ? `<div class="boss-stage-banner" style="background:rgba(28,16,52,0.72);border-color:rgba(167,139,250,0.55);color:#ddd6fe;"><strong>📡 MULTI-CHANNEL PROBE</strong><span>Cross-check SMS, Chat &amp; Email headers before deciding.</span></div>`
-          : '';
+          ? `<div class="boss-stage-banner" style="background:rgba(28,16,52,0.72);border-color:rgba(167,139,250,0.55);color:#ddd6fe;"><strong>📡 MULTI-CHANNEL INVESTIGATION</strong><span>Cross-check SMS, Chat &amp; Email headers before deciding.</span></div>`
+          : level.type === 'identity_verification'
+            ? `<div class="boss-stage-banner" style="background:rgba(38,26,8,0.75);border-color:rgba(251,191,36,0.6);color:#fde68a;"><strong>🪪 IDENTITY VERIFICATION</strong><span>${state.identityCheckedBonusGiven ? '✓ Sender identity audited (+20 pts earned)' : 'Run Inspect Sender on each alert for +20 pts bonus'}</span></div>`
+            : level.type === 'protection'
+              ? `<div class="boss-stage-banner" style="background:rgba(8,36,30,0.75);border-color:rgba(52,211,153,0.55);color:#a7f3d0;"><strong>🛡️ MULTI-CITIZEN PROTECTION</strong><span>Guarding ${escapeHtml(level.personaName)}${level.secondaryCitizenName ? ` &amp; ${escapeHtml(level.secondaryCitizenName)}` : ''}</span></div>`
+              : level.type === 'network_investigation'
+                ? `<div class="boss-stage-banner" style="background:rgba(18,22,48,0.78);border-color:rgba(99,102,241,0.65);color:#c7d2fe;"><strong>🕸️ NETWORK INVESTIGATION</strong><span>Linked Threat Patterns: ${state.networkLinkedCategories.length} (${escapeHtml(state.networkLinkedCategories.slice(0, 3).join(', ') || 'Inspect to link')})</span></div>`
+                : '';
 
   const timerTrack = state.timerEnabled
     ? `<div class="terminal-timer-track" aria-hidden="true">
@@ -1293,6 +1395,102 @@ function renderCharacterReactionDock() {
   `;
 }
 
+function renderPhoneModal() {
+  if (!state.showPhoneModal || !state.currentMessage) return '';
+  const msg = state.currentMessage;
+  const ch = CHANNEL_META[msg.channel] || CHANNEL_META.sms;
+  const ind = analyzeMessageIndicators(msg, state.currentDisplayText);
+  const isPhoneChannel = msg.channel !== 'email';
+
+  return `
+    <div class="modal-backdrop" id="phone-backdrop" role="dialog" aria-modal="true" aria-label="Desk phone caller-ID interceptor">
+      <div class="dossier-modal">
+        <div class="uth-row-between">
+          <div>
+            <span class="level-tag">📱 Desk Phone · Caller-ID &amp; SMS/Chat Interceptor</span>
+            <h2 style="margin:0.15rem 0 0;font-size:1.15rem;">${ch.icon} ${escapeHtml(ch.label)} Intercept — <code>${escapeHtml(msg.sender)}</code></h2>
+          </div>
+          <button type="button" id="close-phone-btn" class="btn-chip">✕ Close (Esc)</button>
+        </div>
+
+        <div class="settings-card" style="margin:0.75rem 0;">
+          <p style="margin:0 0 0.45rem;font-size:0.84rem;">
+            <strong>Carrier / Header Check:</strong> ${escapeHtml(ind.senderVerdict)}
+          </p>
+          <p style="margin:0 0 0.45rem;font-size:0.82rem;color:var(--muted);">
+            ${isPhoneChannel ? 'Intercepted directly on citizen mobile channel.' : 'Mirrored from Email alert — check domain carefully.'}
+            ${ind.phones.length ? ` · Callback numbers in body: <code>${escapeHtml(ind.phones.join(', '))}</code>` : ''}
+          </p>
+          <div class="msg-bubble" style="margin:0.5rem 0 0;">
+            <p class="msg-body" style="font-size:0.88rem;">${escapeHtml(state.currentDisplayText)}</p>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:0.55rem;flex-wrap:wrap;">
+          <button type="button" id="phone-sender-btn" class="btn-investigate ${state.inspectedSender ? 'active' : ''}">
+            🔎 Run Sender Identity Check
+          </button>
+          <button type="button" id="phone-open-laptop-btn" class="btn-primary" style="margin-top:0;">
+            💻 Open Full Laptop Inspector →
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderKeyboardModal() {
+  if (!state.showKeyboardModal || !state.currentMessage) return '';
+  const locked = Boolean(state.feedback);
+  const scanDisabled =
+    state.scanning || state.scansLeft <= 0 || locked || state.modelStatus === 'error';
+
+  return `
+    <div class="modal-backdrop" id="keyboard-backdrop" role="dialog" aria-modal="true" aria-label="Wireless keyboard shortcut console">
+      <div class="dossier-modal">
+        <div class="uth-row-between">
+          <div>
+            <span class="level-tag">⌨️ Wireless Keyboard · Triage Shortcut Console</span>
+            <h2 style="margin:0.15rem 0 0;font-size:1.15rem;">Rapid Analyst Hotkeys &amp; Telemetry</h2>
+          </div>
+          <button type="button" id="close-keyboard-btn" class="btn-chip">✕ Close (Esc)</button>
+        </div>
+
+        <div class="settings-grid" style="margin:0.75rem 0;">
+          <div class="settings-card">
+            <h4>Workstation Hotkeys</h4>
+            <ul class="learn-list" style="font-size:0.82rem;">
+              <li><span class="key-hint">S</span> — Approve message as <strong>SAFE</strong></li>
+              <li><span class="key-hint">F</span> — Flag message as <strong>SCAM</strong></li>
+              <li><span class="key-hint">1–6</span> — Toggle up to 2 Red Flag tags</li>
+              <li><span class="key-hint">A</span> — Run On-Device AI Co-pilot Scan</li>
+              <li><span class="key-hint">P</span> / <span class="key-hint">Esc</span> — Pause or close active panel</li>
+            </ul>
+          </div>
+          <div class="settings-card">
+            <h4>Adaptive Adversary Telemetry</h4>
+            <p style="margin:0 0 0.45rem;font-size:0.82rem;color:var(--muted);">
+              Mutation Intensity: <strong>m = ${state.mutationIntensity.toFixed(2)}</strong>
+              (${state.currentMutations.length ? escapeHtml(state.currentMutations.join(', ')) : 'Clean text'})
+            </p>
+            <p style="margin:0;font-size:0.8rem;color:var(--muted);">
+              Higher obfuscation lowers AI confidence so human inspection of sender headers and links remains decisive.
+            </p>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button type="button" id="kbd-sender-btn" class="btn-investigate">🔎 Inspect Sender</button>
+          <button type="button" id="kbd-links-btn" class="btn-investigate">🔗 Inspect Links</button>
+          <button type="button" id="kbd-scan-btn" class="btn-investigate" ${scanDisabled ? 'disabled' : ''}>
+            🔍 Run AI Scan (${state.scansLeft})
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderDossierModal() {
   if (!state.showDossier) return '';
   const level = getCurrentMission();
@@ -1374,8 +1572,13 @@ function renderLevelEndOverlay() {
       )
     : '';
 
+  const unlockNumStr = run?.newlyUnlockedLevelId
+    ? run.newlyUnlockedLevelId < 10
+      ? `0${run.newlyUnlockedLevelId}`
+      : `${run.newlyUnlockedLevelId}`
+    : '';
   const unlockBannerHtml = run?.newlyUnlockedLevelId
-    ? `<div class="unlock-banner">🔓 <strong>Case 0${run.newlyUnlockedLevelId} Unlocked</strong> on your Campaign Map!</div>`
+    ? `<div class="unlock-banner">🔓 <strong>Case ${unlockNumStr} Unlocked</strong> on your Campaign Map!</div>`
     : '';
 
   const achBannerHtml =
@@ -1474,8 +1677,8 @@ function renderSkillReportOverlay() {
 function renderSettingsModal() {
   if (!state.showSettings) return '';
   const audio = getAudioSettings();
-  const worldStart = (Math.max(1, state.selectedWorldId) - 1) * 5 + 1;
-  const levelButtons = Array.from({ length: 5 }, (_, offset) => {
+  const worldStart = (Math.max(1, state.selectedWorldId) - 1) * LEVELS_PER_WORLD + 1;
+  const levelButtons = Array.from({ length: LEVELS_PER_WORLD }, (_, offset) => {
     const lvId = worldStart + offset;
     const lv = getOrCreateMission(state.save, lvId, MESSAGE_BANK);
     const unlocked = isLevelUnlocked(state.save, lvId);
@@ -1544,6 +1747,7 @@ function renderSettingsModal() {
             <h4>Campaign &amp; Navigation</h4>
             <div class="level-tabs">${levelButtons}</div>
             <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.65rem;">
+              <button type="button" id="settings-menu-btn" class="btn-chip">🏠 Main Menu</button>
               <button type="button" id="settings-map-btn" class="btn-chip">🗺️ Campaign Map</button>
               <button type="button" id="settings-intro-btn" class="btn-chip">🎬 Replay Story Intro</button>
               ${
@@ -1563,7 +1767,17 @@ function renderSettingsModal() {
 }
 
 function renderPauseModal() {
-  if (!state.paused || state.screen !== 'play' || state.showSettings || state.showDossier || state.showNotebook) return '';
+  if (
+    !state.paused ||
+    state.screen !== 'play' ||
+    state.showSettings ||
+    state.showDossier ||
+    state.showNotebook ||
+    state.showKeyboardModal ||
+    state.showPhoneModal
+  ) {
+    return '';
+  }
   return `
     <div class="modal-backdrop" id="pause-backdrop" role="dialog" aria-modal="true" aria-label="Shift paused">
       <div class="pause-modal">
@@ -1600,13 +1814,42 @@ function bindEvents() {
     finishDeskOpeningSequence();
   });
 
+  // Main Menu Hub events
+  document.getElementById('menu-continue-btn')?.addEventListener('click', () => {
+    playKeyTap();
+    openMissionBriefing(Math.max(1, state.save.unlockedLevel || 1));
+  });
+  document.getElementById('menu-map-btn')?.addEventListener('click', () => {
+    playKeyTap();
+    openCampaignMap();
+  });
+  document.getElementById('menu-profile-btn')?.addEventListener('click', () => {
+    playPaper();
+    state.showProfileModal = true;
+    render();
+  });
+  document.getElementById('menu-settings-btn')?.addEventListener('click', () => {
+    playLampClick();
+    state.showSettings = true;
+    render();
+  });
+  document.getElementById('menu-intro-btn')?.addEventListener('click', launchCinematicIntro);
+  document.getElementById('menu-report-btn')?.addEventListener('click', () => {
+    state.screen = 'skill_report';
+    render();
+  });
+
   // Campaign Map & Mission Briefing events
+  document.getElementById('map-menu-btn')?.addEventListener('click', () => {
+    playKeyTap();
+    openMainMenu();
+  });
   document.querySelectorAll('[data-world]').forEach((btn) => {
     btn.addEventListener('click', () => {
       playKeyTap();
       const wid = Number(btn.getAttribute('data-world'));
       state.selectedWorldId = wid;
-      state.selectedLevelId = (wid - 1) * 5 + 1;
+      state.selectedLevelId = (wid - 1) * LEVELS_PER_WORLD + 1;
       state.mapNotice = '';
       render();
     });
@@ -1698,6 +1941,21 @@ function bindEvents() {
     state.showNotebook = true;
     render();
   };
+  const openDeskPhone = () => {
+    playPhoneBuzz();
+    if (state.casePhase === 'arriving') {
+      state.casePhase = 'inspecting';
+      state.messageShownAt = performance.now();
+      startTimer();
+    }
+    state.showPhoneModal = true;
+    render();
+  };
+  const openKeyboardConsole = () => {
+    playKeyTap();
+    state.showKeyboardModal = true;
+    render();
+  };
   document.getElementById('hit-lamp-btn')?.addEventListener('click', openLampSettings);
   document.getElementById('mob-lamp-btn')?.addEventListener('click', openLampSettings);
   document.getElementById('hit-laptop-btn')?.addEventListener('click', handleLaptopClick);
@@ -1705,10 +1963,71 @@ function bindEvents() {
   document.getElementById('hit-mouse-btn')?.addEventListener('click', runCoPilotScan);
   document.getElementById('mob-mouse-btn')?.addEventListener('click', runCoPilotScan);
   document.getElementById('scan-btn')?.addEventListener('click', runCoPilotScan);
+  document.getElementById('hit-phone-btn')?.addEventListener('click', openDeskPhone);
+  document.getElementById('mob-phone-btn')?.addEventListener('click', openDeskPhone);
+  document.getElementById('hit-keyboard-btn')?.addEventListener('click', openKeyboardConsole);
+  document.getElementById('mob-keyboard-btn')?.addEventListener('click', openKeyboardConsole);
   document.getElementById('hit-dossier-btn')?.addEventListener('click', openCitizenDossier);
   document.getElementById('mob-dossier-btn')?.addEventListener('click', openCitizenDossier);
   document.getElementById('hit-notebook-btn')?.addEventListener('click', openEvidenceNotebook);
   document.getElementById('mob-notebook-btn')?.addEventListener('click', openEvidenceNotebook);
+
+  // Desk Phone & Wireless Keyboard modals
+  document.getElementById('close-phone-btn')?.addEventListener('click', () => {
+    state.showPhoneModal = false;
+    render();
+  });
+  document.getElementById('phone-backdrop')?.addEventListener('click', (e) => {
+    if (e.target.id === 'phone-backdrop') {
+      state.showPhoneModal = false;
+      render();
+    }
+  });
+  document.getElementById('phone-sender-btn')?.addEventListener('click', () => {
+    state.showPhoneModal = false;
+    state.inspectorOpen = true;
+    discoverEvidence('sender');
+  });
+  document.getElementById('phone-open-laptop-btn')?.addEventListener('click', () => {
+    state.showPhoneModal = false;
+    state.inspectorOpen = true;
+    playKeyTap();
+    render();
+  });
+  document.getElementById('close-keyboard-btn')?.addEventListener('click', () => {
+    state.showKeyboardModal = false;
+    render();
+  });
+  document.getElementById('keyboard-backdrop')?.addEventListener('click', (e) => {
+    if (e.target.id === 'keyboard-backdrop') {
+      state.showKeyboardModal = false;
+      render();
+    }
+  });
+  document.getElementById('kbd-sender-btn')?.addEventListener('click', () => {
+    state.showKeyboardModal = false;
+    if (state.casePhase === 'arriving') {
+      state.casePhase = 'inspecting';
+      state.messageShownAt = performance.now();
+      startTimer();
+    }
+    state.inspectorOpen = true;
+    discoverEvidence('sender');
+  });
+  document.getElementById('kbd-links-btn')?.addEventListener('click', () => {
+    state.showKeyboardModal = false;
+    if (state.casePhase === 'arriving') {
+      state.casePhase = 'inspecting';
+      state.messageShownAt = performance.now();
+      startTimer();
+    }
+    state.inspectorOpen = true;
+    discoverEvidence('links');
+  });
+  document.getElementById('kbd-scan-btn')?.addEventListener('click', () => {
+    state.showKeyboardModal = false;
+    runCoPilotScan();
+  });
 
   document.getElementById('minimize-inspector-btn')?.addEventListener('click', () => {
     playKeyTap();
@@ -1816,6 +2135,9 @@ function bindEvents() {
     document.documentElement.classList.toggle('reduced-motion', state.reducedMotion);
     saveProgress(state.save);
     render();
+  });
+  document.getElementById('settings-menu-btn')?.addEventListener('click', () => {
+    openMainMenu();
   });
   document.getElementById('settings-map-btn')?.addEventListener('click', () => {
     openCampaignMap(state.selectedLevelId);
@@ -1933,6 +2255,26 @@ function render() {
 
   const settingsHtml = renderSettingsModal();
 
+  if (state.screen === 'menu') {
+    destroyDeskRigs();
+    const activeEngineLabel =
+      scorer.engine === 'openvino' && scorer.localServer.available
+        ? 'Local OpenVINO CPU'
+        : 'On-Device Browser WASM';
+    root.innerHTML = `
+      ${renderMainMenuHtml({
+        save: state.save,
+        hasSessionHistory: state.allHistory.length > 0,
+        activeEngineLabel,
+        showProfileModal: state.showProfileModal,
+        profileModalHtml: renderProfileModalHtml(state.save),
+      })}
+      ${settingsHtml}
+    `;
+    bindEvents();
+    return;
+  }
+
   if (state.screen === 'map') {
     destroyDeskRigs();
     root.innerHTML = `
@@ -1949,6 +2291,16 @@ function render() {
       ${settingsHtml}
     `;
     bindEvents();
+    const activeNode =
+      document.querySelector('#map-scroll-viewport .map-node.selected') ||
+      document.querySelector('#map-scroll-viewport .map-node.frontier');
+    if (activeNode && typeof activeNode.scrollIntoView === 'function') {
+      activeNode.scrollIntoView({
+        behavior: state.reducedMotion ? 'auto' : 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      });
+    }
     return;
   }
 
@@ -1969,6 +2321,8 @@ function render() {
 
   const dossierHtml = renderDossierModal();
   const notebookHtml = renderNotebookModal();
+  const phoneHtml = renderPhoneModal();
+  const keyboardHtml = renderKeyboardModal();
   const pauseHtml = renderPauseModal();
 
   let stageBody = '';
@@ -2000,6 +2354,8 @@ function render() {
       ${openingOverlayHtml}
       ${dossierHtml}
       ${notebookHtml}
+      ${phoneHtml}
+      ${keyboardHtml}
       ${pauseHtml}
       ${settingsHtml}
     </div>
@@ -2070,6 +2426,18 @@ window.addEventListener('keydown', (e) => {
       render();
       return;
     }
+    if (state.showPhoneModal) {
+      e.preventDefault();
+      state.showPhoneModal = false;
+      render();
+      return;
+    }
+    if (state.showKeyboardModal) {
+      e.preventDefault();
+      state.showKeyboardModal = false;
+      render();
+      return;
+    }
     if (state.paused) {
       e.preventDefault();
       state.paused = false;
@@ -2077,7 +2445,24 @@ window.addEventListener('keydown', (e) => {
       return;
     }
   }
-  if (state.showSettings || state.showDossier || state.showNotebook || state.showProfileModal) return;
+  if (
+    state.showSettings ||
+    state.showDossier ||
+    state.showNotebook ||
+    state.showPhoneModal ||
+    state.showKeyboardModal ||
+    state.showProfileModal
+  ) {
+    return;
+  }
+
+  if (state.screen === 'menu') {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      openMissionBriefing(Math.max(1, state.save.unlockedLevel || 1));
+    }
+    return;
+  }
 
   if (state.screen === 'black') {
     if (e.key === 'Enter' || e.key === ' ') {

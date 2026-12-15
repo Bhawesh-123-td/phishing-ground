@@ -6,21 +6,35 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BOSS_STAGES, WORLDS, getBossStageForSlot, getMissionProfile } from '../src/game/campaign.js';
+import {
+  BOSS_STAGES,
+  LEVELS_PER_WORLD,
+  WORLDS,
+  getBossStageForSlot,
+  getMissionProfile,
+} from '../src/game/campaign.js';
 import { ANALYST_RANKS, computeAnalystRank, computeMissionStars } from '../src/game/stars.js';
 import {
+  CURRENT_SAVE_VERSION,
+  SAVE_STORAGE_KEY,
   createDefaultSave,
   getCompletedCount,
   getTotalStars,
   isLevelUnlocked,
   loadSave,
+  migrateSave,
   recordMissionRun,
   resetCampaignData,
 } from '../src/game/persistence.js';
 import { discoverCluesForSource, extractMessageClues } from '../src/game/evidence.js';
 import { validateMission } from '../src/game/mission_validator.js';
-import { generateValidatedMission } from '../src/game/mission_generator.js';
-import { getOrCreateMission, getVisibleWorlds } from '../src/game/campaign_manager.js';
+import {
+  SLOT_TYPES_10,
+  detectWeakestFamily,
+  generateValidatedMission,
+} from '../src/game/mission_generator.js';
+import { getOrCreateMission, getVisibleWorlds, getWorldLevels } from '../src/game/campaign_manager.js';
+import { buildRecurringStoryCallback } from '../src/game/story_consequences.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -32,17 +46,41 @@ function assert(cond, msg) {
 const bank = JSON.parse(fs.readFileSync(path.join(root, 'src', 'data', 'game_messages.json'), 'utf-8'));
 const bankById = new Map(bank.map((m) => [m.id, m]));
 
-// 1. Campaign structure & Worlds 1-5
+// 1. Campaign structure & Worlds 1-5 (10 levels per world = 50 + endless)
+assert(LEVELS_PER_WORLD === 10, `Expected 10 levels per world, got ${LEVELS_PER_WORLD}`);
 assert(WORLDS.length === 5, `Expected 5 campaign worlds, got ${WORLDS.length}`);
 assert(WORLDS.every((w) => w.playable === true), 'All 5 campaign worlds should be playable when unlocked');
+assert(WORLDS[0].levelRange[0] === 1 && WORLDS[0].levelRange[1] === 10, 'World 1 must span 1..10');
+assert(WORLDS[4].levelRange[0] === 41 && WORLDS[4].levelRange[1] === 50, 'World 5 must span 41..50');
+assert(
+  WORLDS.every((w) => w.themeClass && w.intro && w.completionReward),
+  'Every world must define themeClass, intro, and completionReward',
+);
 for (const id of [1, 2, 3, 4, 5]) {
   const p = getMissionProfile(id);
   assert(p.objectives.length === 3, `Mission ${id} missing 3 objectives`);
+  assert(Boolean(p.secondaryObjective), `Mission ${id} missing secondaryObjective`);
 }
 assert(BOSS_STAGES.length === 3, 'Expected 3 boss stages');
 assert(getBossStageForSlot(0).preferredChannel === 'sms', 'Boss stage 1 should start on SMS');
 assert(getBossStageForSlot(4).preferredChannel === 'whatsapp', 'Boss stage 2 should escalate to Chat');
 assert(getBossStageForSlot(8).preferredChannel === 'email', 'Boss stage 3 should strike via Email');
+
+// Verify all 8 distinct mission types exist in the 10-level slot blueprint
+const expectedTypes = [
+  'investigation',
+  'evidence',
+  'speed',
+  'multi_channel',
+  'identity_verification',
+  'protection',
+  'network_investigation',
+  'boss',
+];
+const actualTypes = new Set(SLOT_TYPES_10.map((s) => s.type));
+for (const t of expectedTypes) {
+  assert(actualTypes.has(t), `Missing distinct mission type "${t}" in SLOT_TYPES_10`);
+}
 
 // 2. Three-star rubric & Analyst ranks
 assert(
@@ -195,20 +233,92 @@ const urlCheck = validateMission(
 );
 assert(!urlCheck.valid, 'Validator must reject non-fictional URLs');
 
-// Persistent generation across Worlds 2..6
-for (const lvNum of [6, 10, 15, 21, 26]) {
+// 3b. v2 -> v3 save migration & corrupt JSON resilience
+const v2Payload = {
+  version: 2,
+  unlockedLevel: 8,
+  totalEvidenceFound: 14,
+  levels: { 1: { attempts: 1, bestStars: 3, bestScore: 2200, bestAccuracy: 100, lastOutcome: 'protected' } },
+  generatedMissions: {
+    6: { id: 6, levelNumber: 6, worldId: 2, posInWorld: 1, isBoss: false, messageIds: [] },
+  },
+  settings: { timerEnabled: false, volume: 0.5 },
+};
+const mig = migrateSave(v2Payload);
+assert(mig.version === CURRENT_SAVE_VERSION, 'Migrated save must be version 3');
+assert(mig.unlockedLevel === 8 && mig.levels[1].bestStars === 3, 'Migration must preserve unlocks and stars');
+assert(mig.generatedMissions[6].worldId === 1 && mig.generatedMissions[6].posInWorld === 6, 'v3 migration aligns level 6 to World 1 slot 6');
+assert(mig.settings.timerEnabled === false && mig.settings.volume === 0.5, 'Migration preserves settings');
+
+const corruptStore = {
+  getItem: () => '{BROKEN_JSON!!!',
+  setItem: () => {},
+};
+const recovered = loadSave(corruptStore);
+assert(recovered.version === CURRENT_SAVE_VERSION && recovered.unlockedLevel === 1, 'Corrupt localStorage must recover safely to default v3 save');
+
+const v2Mem = new Map([[SAVE_STORAGE_KEY, JSON.stringify(v2Payload)]]);
+const v2Store = {
+  getItem: (k) => (v2Mem.has(k) ? v2Mem.get(k) : null),
+  setItem: (k, v) => v2Mem.set(k, String(v)),
+};
+const loadedV2 = loadSave(v2Store);
+assert(loadedV2.version === CURRENT_SAVE_VERSION && loadedV2.unlockedLevel === 8, 'loadSave auto-migrates v2 storage');
+
+// 3c. Recurring Citizen Story Consequences & Weakness Targeting
+const consequenceSave = createDefaultSave();
+recordMissionRun(
+  consequenceSave,
+  1,
+  {
+    stars: 0,
+    score: 200,
+    accuracy: 0.3,
+    survived: false,
+    correctCount: 3,
+    totalCount: 10,
+    missedScams: 4,
+    evidenceDiscovered: 1,
+    aiScansUsed: 0,
+    peakMutation: 0.1,
+    citizenName: 'Elena Rao',
+    roundHistory: [
+      { message: { family: 'upi_otp' }, result: { verdictCorrect: false } },
+      { message: { family: 'upi_otp' }, result: { verdictCorrect: false } },
+      { message: { family: 'kyc_bank' }, result: { verdictCorrect: true } },
+    ],
+  },
+  mockStorage,
+);
+assert(consequenceSave.citizenTrust['Elena Rao'].status === 'compromised', 'Failed run must mark citizen compromised');
+const cbRecovery = buildRecurringStoryCallback(consequenceSave, 2, { personaName: 'Zayn Kapoor' });
+assert(cbRecovery.hasCallback && cbRecovery.tone === 'recovery', 'Compromised earlier citizen must trigger recovery callback');
+
+const weakFam = detectWeakestFamily(consequenceSave.playerPerformance, ['kyc_bank', 'upi_otp']);
+assert(weakFam === 'upi_otp', `Expected weakest family upi_otp, got ${weakFam}`);
+const targetedMission = generateValidatedMission({
+  levelNumber: 11,
+  bank,
+  playerPerformance: consequenceSave.playerPerformance,
+}).mission;
+assert(targetedMission.targetedWeakFamily === 'upi_otp', 'Generator should record targetedWeakFamily when weak spot exists');
+
+// Persistent generation across Worlds 1..6 (10 levels/world -> Boss on 10, 20, 50, 60; W6 starts at 51)
+for (const lvNum of [6, 10, 11, 20, 50, 51, 60]) {
   const m1 = getOrCreateMission(save, lvNum, bank, mockStorage);
   assert(m1.levelNumber === lvNum && m1.messageIds.length === 10, `Generated level ${lvNum} invalid`);
-  if (lvNum % 5 === 0) assert(m1.isBoss === true, `Level ${lvNum} must be Boss`);
+  if (lvNum % LEVELS_PER_WORLD === 0) assert(m1.isBoss === true, `Level ${lvNum} must be Boss`);
 }
+assert(getWorldLevels(save, 1, bank, mockStorage).length === 10, 'World 1 must contain 10 playable levels');
+
 const reloaded = loadSave(mockStorage);
 const m6AfterReload = getOrCreateMission(reloaded, 6, bank, mockStorage);
 assert(
   JSON.stringify(m6AfterReload.messageIds) === JSON.stringify(save.generatedMissions[6].messageIds),
   'Generated mission roster must survive reload identically',
 );
-reloaded.unlockedLevel = 26;
-assert(getVisibleWorlds(reloaded).length === 6, 'Endless World 6 must appear once unlocked beyond Level 25');
+reloaded.unlockedLevel = 51;
+assert(getVisibleWorlds(reloaded).length === 6, 'Endless World 6 must appear once unlocked beyond Level 50');
 
 const afterReset = resetCampaignData(reloaded, mockStorage);
 assert(
@@ -237,9 +347,11 @@ const auditFiles = [
   'src/game/mission_validator.js',
   'src/game/stars.js',
   'src/game/persistence.js',
+  'src/game/story_consequences.js',
   'src/game/evidence.js',
   'src/game/sfx.js',
   'src/ui/analyst_rig.js',
+  'src/ui/main_menu.js',
   'src/ui/campaign_map.js',
   'src/ui/mission_briefing.js',
   'src/ui/under_the_hood.js',
@@ -256,5 +368,5 @@ for (const rel of auditFiles) {
 }
 
 console.log(
-  `Campaign & Endless Pipeline tests PASS (validator, procedural generator W2-W6, replay/reload persistence, 7 ranks, 0 external URLs)`,
+  `Campaign & Endless Pipeline tests PASS (10 levels/world, all 8 mission types, v2->v3 migration, corrupt save recovery, weakness targeting, recurring consequences, W1-W6 persistence, 0 external URLs)`,
 );

@@ -53,8 +53,8 @@ export const ACHIEVEMENTS = [
   {
     id: 'world1_clear',
     icon: '🏆',
-    title: 'Night Watch Victor',
-    desc: 'Complete all 5 cases in World 1: The First Shift.',
+    title: 'First Contact Victor',
+    desc: 'Complete all 10 cases in World 1: First Contact.',
   },
 ];
 
@@ -160,7 +160,7 @@ export function evaluateNewAchievements(save, runSummary) {
     unlock('perfect_shift');
   }
 
-  const completedAllWorld1 = [1, 2, 3, 4, 5].every(
+  const completedAllWorld1 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every(
     (id) => (save.levels?.[id]?.bestStars || 0) >= 1,
   );
   if (completedAllWorld1) {

@@ -1,7 +1,7 @@
 /**
- * Endless Candy-Crush-Inspired Campaign Progression Map & Analyst Profile UI.
- * Displays Worlds 1–5 + Endless Sectors dynamically, winding SVG level paths,
- * handcrafted & validated procedural missions, star badges, and unlock logic.
+ * Scrollable 10-Level-Per-World Campaign Progression Map & Analyst Profile UI.
+ * Displays Worlds 1–5 (50 cases) + Unlimited Endless Sectors (51+), unique per-world
+ * visual themes, world intros/rewards, winding 10-node SVG paths, stars & citizen trust.
  */
 
 import {
@@ -9,6 +9,7 @@ import {
   getWorldLevels,
   getWorldMeta,
 } from '../game/campaign_manager.js';
+import { LEVELS_PER_WORLD } from '../game/campaign.js';
 import { ACHIEVEMENTS, ANALYST_RANKS, computeAnalystRank } from '../game/stars.js';
 import { getCompletedCount, getTotalStars } from '../game/persistence.js';
 import { formatRupees } from '../game/scoring.js';
@@ -29,18 +30,18 @@ function renderStarsInline(count, max = 3) {
   ).join('');
 }
 
-function buildWindingPathSegments(items) {
+function buildWindingPathSegments10(items) {
   const segs = [];
   for (let i = 0; i < items.length - 1; i += 1) {
     const p1 = items[i].mission.mapPos;
     const p2 = items[i + 1].mission.mapPos;
-    const x1 = p1.x * 10;
+    const x1 = p1.x * 14.8;
     const y1 = p1.y * 4.2;
-    const x2 = p2.x * 10;
+    const x2 = p2.x * 14.8;
     const y2 = p2.y * 4.2;
-    const cx1 = x1 + (x2 - x1) * 0.45;
+    const cx1 = x1 + (x2 - x1) * 0.48;
     const cy1 = y1;
-    const cx2 = x1 + (x2 - x1) * 0.55;
+    const cx2 = x1 + (x2 - x1) * 0.52;
     const cy2 = y2;
     const unlocked = items[i + 1].unlocked;
     segs.push(
@@ -166,10 +167,11 @@ export function renderCampaignMapHtml({
   const activeWorld = getWorldMeta(selectedWorldId);
   const worldUnlocked = (save?.unlockedLevel || 1) >= activeWorld.levelRange[0];
   const worldItems = getWorldLevels(save, selectedWorldId, bank);
-  const svgPaths = buildWindingPathSegments(worldItems);
+  const svgPaths = buildWindingPathSegments10(worldItems);
 
   const worldCleared = worldItems.filter((it) => (it.rec.bestStars || 0) >= 1).length;
   const worldStars = worldItems.reduce((acc, it) => acc + (it.rec.bestStars || 0), 0);
+  const worldComplete = worldCleared >= LEVELS_PER_WORLD;
 
   const nodesHtml = worldItems
     .map(({ mission, unlocked, rec }) => {
@@ -209,17 +211,22 @@ export function renderCampaignMapHtml({
   const selMission = selItem.mission;
   const selUnlocked = selItem.unlocked;
   const selRec = selItem.rec;
+  const selTrust = save?.citizenTrust?.[selMission.personaName];
   const selNumLabel =
     selMission.levelNumber < 10 ? `0${selMission.levelNumber}` : `${selMission.levelNumber}`;
+  const prevNumLabel =
+    selMission.levelNumber - 1 < 10
+      ? `0${selMission.levelNumber - 1}`
+      : `${selMission.levelNumber - 1}`;
   const statusLabel = selUnlocked
     ? selRec.bestStars >= 1
       ? `Cleared (${selRec.bestStars}★ · Best ${selRec.bestScore} pts)`
       : 'Unlocked & Ready'
-    : `Locked — Clear Case ${selMission.levelNumber - 1 < 10 ? `0${selMission.levelNumber - 1}` : selMission.levelNumber - 1} with at least 1★ to unlock`;
+    : `Locked — Clear Case ${prevNumLabel} with at least 1★ to unlock`;
   const sourceBadge =
     selMission.source === 'handcrafted'
       ? '<span class="pill">Handcrafted Case</span>'
-      : '<span class="pill" title="Generated deterministically offline and validated locally before saving">Procedural · Validated</span>';
+      : '<span class="pill" title="Generated offline and validated locally before saving">Procedural · Validated</span>';
 
   return `
     <div class="campaign-world">
@@ -230,7 +237,7 @@ export function renderCampaignMapHtml({
         <div class="campaign-brand">
           <img src="${charUrl}" alt="Cris" class="campaign-cris-thumb" />
           <div>
-            <span class="level-tag">PHISHING GROUND · ENDLESS CAMPAIGN</span>
+            <span class="level-tag">PHISHING GROUND · CAMPAIGN MAP (10 CASES / WORLD)</span>
             <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">
               <strong style="font-size:1rem;">${rankInfo.rank.badge} ${escapeHtml(rankInfo.rank.title)}</strong>
               <span class="pill">★ ${totalStars} Stars · ${completedCount} Cleared</span>
@@ -239,15 +246,15 @@ export function renderCampaignMapHtml({
         </div>
 
         <div class="hud-actions">
+          <button type="button" id="map-menu-btn" class="btn-chip">🏠 Main Menu</button>
           <button type="button" id="map-profile-btn" class="btn-chip">
-            🏆 Profile & Badges (${(save.achievements || []).length}/${ACHIEVEMENTS.length})
+            🏆 Badges (${(save.achievements || []).length}/${ACHIEVEMENTS.length})
           </button>
           ${
             hasSessionHistory
               ? `<button type="button" id="map-report-btn" class="btn-chip">📊 Skill Report</button>`
               : ''
           }
-          <button type="button" id="map-intro-btn" class="btn-chip">🎬 Intro</button>
           <button type="button" id="map-settings-btn" class="btn-chip">⚙ Settings</button>
         </div>
       </header>
@@ -255,24 +262,33 @@ export function renderCampaignMapHtml({
       <main class="campaign-main">
         <nav class="world-tabs" aria-label="Campaign worlds">${worldTabsHtml}</nav>
 
-        <div class="map-board" role="region" aria-label="${escapeHtml(activeWorld.name)} progression path">
+        <div class="map-board ${activeWorld.themeClass || ''}" role="region" aria-label="${escapeHtml(activeWorld.name)} progression path">
           <div class="map-board-grid" aria-hidden="true"></div>
           <div class="map-world-banner">
             <div>
               <span class="level-tag" style="color:${activeWorld.accent};">${escapeHtml(activeWorld.name)} · LEVELS ${activeWorld.levelRange[0]}–${activeWorld.levelRange[1]}</span>
-              <h2 style="margin:0.12rem 0 0;font-size:1.1rem;">
+              <h2 style="margin:0.12rem 0 0;font-size:1.05rem;">
                 ${worldUnlocked ? '' : '🔒 '}${escapeHtml(activeWorld.subtitle)}
               </h2>
+              <p class="map-world-intro">${escapeHtml(activeWorld.intro || activeWorld.theme)}</p>
             </div>
-            <span class="pill">★ ${worldStars} / 15 Stars · ${worldCleared}/5 Cleared</span>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.28rem;">
+              <span class="pill">★ ${worldStars} / ${LEVELS_PER_WORLD * 3} Stars · ${worldCleared}/${LEVELS_PER_WORLD} Cleared</span>
+              <span class="pill" style="border-color:${worldComplete ? 'var(--safe)' : 'var(--border)'};color:${worldComplete ? '#6ee7b7' : 'var(--muted)'};">
+                ${worldComplete ? '✓ Claimed: ' : 'Reward: '}${escapeHtml(activeWorld.completionReward || 'World Mastery')}
+              </span>
+            </div>
           </div>
 
-          <svg class="map-svg-path" viewBox="0 0 1000 420" preserveAspectRatio="none" aria-hidden="true">
-            ${svgPaths}
-          </svg>
-
-          <div class="map-nodes-layer">
-            ${nodesHtml}
+          <div class="map-scroll-viewport" id="map-scroll-viewport" aria-label="Scrollable level path">
+            <div class="map-canvas-wide">
+              <svg class="map-svg-path" viewBox="0 0 1480 420" preserveAspectRatio="none" aria-hidden="true">
+                ${svgPaths}
+              </svg>
+              <div class="map-nodes-layer">
+                ${nodesHtml}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -284,6 +300,7 @@ export function renderCampaignMapHtml({
                 <span class="level-tag">Case ${selNumLabel} · ${escapeHtml(selMission.typeLabel)}</span>
                 <span class="pill">${escapeHtml(selMission.difficultyLabel)}</span>
                 ${sourceBadge}
+                ${selTrust ? `<span class="pill">Trust ${selTrust.trust}%</span>` : ''}
                 <span class="pill">${selUnlocked ? renderStarsInline(selRec.bestStars || 0) : '🔒 Locked'}</span>
               </div>
               <h3 style="margin:0.2rem 0 0.15rem;font-size:1.08rem;">

@@ -1,10 +1,16 @@
 /**
- * Campaign Manager: combines handcrafted World 1 missions (Levels 1-5) with
- * persistent procedurally generated & validated missions for Worlds 2+ (Levels 6+).
+ * Campaign Manager (10 Levels Per World + Endless Sectors):
+ * Combines handcrafted Levels 1–5 with persistent validated procedural missions
+ * for Levels 6–10 (rest of World 1), Worlds 2–5 (11–50), and Endless Sectors (51+).
  */
 
 import { LEVELS } from './levels.js';
-import { getMissionProfile, WORLD_NODE_POSITIONS, WORLDS } from './campaign.js';
+import {
+  getMissionProfile,
+  LEVELS_PER_WORLD,
+  WORLD_NODE_POSITIONS_10,
+  WORLDS,
+} from './campaign.js';
 import { generateValidatedMission } from './mission_generator.js';
 import { computeMissionSignature, validateMission } from './mission_validator.js';
 import { isLevelUnlocked, saveProgress } from './persistence.js';
@@ -15,24 +21,27 @@ export function getWorldMeta(worldId) {
   const fixed = WORLDS.find((w) => w.id === worldId);
   if (fixed) return fixed;
 
-  const start = (worldId - 1) * 5 + 1;
-  const end = worldId * 5;
+  const start = (worldId - 1) * LEVELS_PER_WORLD + 1;
+  const end = worldId * LEVELS_PER_WORLD;
   return {
     id: worldId,
     name: `WORLD ${worldId} · ENDLESS SECTOR ${worldId - 5}`,
     shortName: `World ${worldId}: Endless ${worldId - 5}`,
     subtitle: 'Adaptive Syndicate Frontier',
+    intro: `Procedurally generated 10-case investigation sector adapting to your weakest scam categories.`,
+    completionReward: `🏆 Sector ${worldId - 5} Mastery Seal`,
     levelRange: [start, end],
     playable: true,
     isEndless: true,
+    themeClass: 'world-theme-endless',
     theme: 'Validated Procedural Multi-Threat Campaigns',
-    topics: ['Adaptive Mutation', 'Multi-Channel', 'Evidence Triage', 'Speed Dispatch', 'Syndicate Boss'],
+    topics: ['Adaptive Mutation', 'Multi-Channel', 'Identity Audit', 'Network Correlation', 'Syndicate Boss'],
     accent: '#38bdf8',
   };
 }
 
 export function getVisibleWorlds(save) {
-  const maxUnlockedWorld = Math.ceil((save?.unlockedLevel || 1) / 5);
+  const maxUnlockedWorld = Math.ceil((save?.unlockedLevel || 1) / LEVELS_PER_WORLD);
   const count = Math.max(5, maxUnlockedWorld);
   const list = [];
   for (let w = 1; w <= count; w += 1) {
@@ -80,8 +89,9 @@ export function getOrCreateMission(save, levelNumber, bank, storage = null) {
     }
   }
 
-  // Compute recent average accuracy hint across saved levels so difficulty adapts fairly
-  const recs = Object.values(save?.levels || {}).filter((r) => typeof r.bestAccuracy === 'number' && r.attempts > 0);
+  const recs = Object.values(save?.levels || {}).filter(
+    (r) => typeof r.bestAccuracy === 'number' && r.attempts > 0,
+  );
   const avgAcc = recs.length
     ? recs.reduce((acc, r) => acc + r.bestAccuracy / 100, 0) / recs.length
     : 0.75;
@@ -92,6 +102,7 @@ export function getOrCreateMission(save, levelNumber, bank, storage = null) {
     bank,
     existingSignatures,
     playerAccuracyHint: avgAcc,
+    playerPerformance: save?.playerPerformance || null,
   });
 
   if (save) {
@@ -105,12 +116,12 @@ export function getOrCreateMission(save, levelNumber, bank, storage = null) {
 }
 
 export function getWorldLevels(save, worldId, bank, storage = null) {
-  const start = (worldId - 1) * 5 + 1;
+  const start = (worldId - 1) * LEVELS_PER_WORLD + 1;
   const result = [];
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < LEVELS_PER_WORLD; i += 1) {
     const levelNumber = start + i;
     const mission = getOrCreateMission(save, levelNumber, bank, storage);
-    const mapPos = mission.mapPos || WORLD_NODE_POSITIONS[i];
+    const mapPos = WORLD_NODE_POSITIONS_10[i];
     result.push({
       mission: { ...mission, mapPos },
       unlocked: isLevelUnlocked(save, levelNumber),

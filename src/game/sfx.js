@@ -242,3 +242,22 @@ export function playLevelUnlock() {
   tone(659.25, 0.11, 'triangle', 0.075, 0.16);
   tone(880, 0.24, 'sine', 0.09, 0.24);
 }
+
+export function playBootHum() {
+  tone(110, 0.22, 'sine', 0.045, 0);
+  tone(220, 0.28, 'triangle', 0.04, 0.08);
+  tone(440, 0.18, 'sine', 0.035, 0.16);
+}
+
+export function playTypingBurst() {
+  tone(1180, 0.018, 'triangle', 0.028, 0);
+  tone(1040, 0.018, 'triangle', 0.025, 0.07);
+  tone(1240, 0.018, 'triangle', 0.028, 0.14);
+  tone(1100, 0.02, 'triangle', 0.025, 0.21);
+}
+
+export function playBossAlert() {
+  tone(185, 0.22, 'sawtooth', 0.045, 0);
+  tone(138.59, 0.28, 'sawtooth', 0.05, 0.2);
+  tone(92.5, 0.45, 'sine', 0.06, 0.36);
+}

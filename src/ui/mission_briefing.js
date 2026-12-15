@@ -1,9 +1,10 @@
 /**
  * Pre-Desk Mission Briefing Screen:
- * Introduces citizen context, threat vulnerability, mission rules, and 3-star targets.
+ * Introduces citizen dossier, recurring story consequences, objectives, secondary goal & 3-star targets.
  */
 
 import { formatRupees } from '../game/scoring.js';
+import { buildRecurringStoryCallback } from '../game/story_consequences.js';
 import { resolveAssetUrl } from './cinematic.js';
 
 function escapeHtml(str) {
@@ -23,32 +24,29 @@ export function renderMissionBriefingHtml({
   const deskUrl = resolveAssetUrl('assets/desk-workspace.jpg');
   const charUrl = resolveAssetUrl('assets/character-analyst.jpg');
   const prevRec = save?.levels?.[mission.id];
+  const trustRec = save?.citizenTrust?.[mission.personaName];
+  const callback = buildRecurringStoryCallback(save, mission.id, mission);
   const numLabel = mission.id < 10 ? `0${mission.id}` : `${mission.id}`;
-
-  let prevProtectedCount = 0;
-  for (const id of Object.keys(save?.levels || {})) {
-    if (Number(id) < mission.id && save.levels[id]?.lastOutcome === 'protected') {
-      prevProtectedCount += 1;
-    }
-  }
-
-  const continuityLine =
-    mission.id === 1
-      ? 'First case of the shift. Take your time—read senders and links carefully.'
-      : prevProtectedCount >= mission.id - 1
-        ? `Every earlier citizen (${prevProtectedCount}) is safe so far—keep that defense streak alive.`
-        : `Prior citizens are counting on Cipher Desk to contain this campaign wave.`;
 
   const crisNote =
     chosenStance === 'instinct'
       ? 'Cris: “Check sender origin and URLs yourself first—click the Blue Mouse if you want an AI Scan.”'
-      : 'Cris: “Inspect clues on the Laptop and use the Blue Mouse AI Scan on tricky wording.”';
+      : 'Cris: “Inspect clues on the Laptop or Phone and use the Blue Mouse AI Scan on tricky wording.”';
 
   const secLimit = mission.speedSecondsOverride || mission.secondsPerMessage;
   const sourceBadge =
     mission.source === 'handcrafted'
       ? '<span class="pill">Handcrafted Case</span>'
       : '<span class="pill">Procedural · Validated</span>';
+
+  const callbackHtml = callback.hasCallback
+    ? `
+      <div class="consequence-box" style="margin:0.75rem 0 0;border-color:${callback.tone === 'recovery' ? 'rgba(251,113,133,0.65)' : 'rgba(52,211,153,0.55)'};background:${callback.tone === 'recovery' ? 'rgba(52,14,26,0.72)' : 'rgba(10,38,30,0.72)'};">
+        <strong>${callback.tone === 'recovery' ? '⚠️ ' : '🤝 '}${escapeHtml(callback.headline)}:</strong>
+        ${escapeHtml(callback.text)}
+      </div>
+    `
+    : '';
 
   return `
     <div class="briefing-screen">
@@ -71,10 +69,15 @@ export function renderMissionBriefingHtml({
           </div>
         </div>
 
+        ${callbackHtml}
+
         <div class="briefing-grid">
           <div class="briefing-panel">
             <span class="level-tag">Citizen Dossier</span>
-            <h3 style="margin:0.25rem 0 0.2rem;">${escapeHtml(mission.personaName)} — ${escapeHtml(mission.personaRole)}</h3>
+            <h3 style="margin:0.25rem 0 0.2rem;">
+              ${escapeHtml(mission.personaName)} — ${escapeHtml(mission.personaRole)}
+              ${mission.secondaryCitizenName ? `<small style="color:var(--accent);font-weight:700;"> + ${escapeHtml(mission.secondaryCitizenName)}</small>` : ''}
+            </h3>
             <p style="margin:0 0 0.5rem;font-size:0.86rem;color:var(--muted);">${escapeHtml(mission.storyHook)}</p>
             <p class="briefing-vuln"><strong>Key Vulnerability:</strong> ${escapeHtml(mission.vulnerability)}</p>
             <div class="summary-grid" style="margin:0.65rem 0 0;">
@@ -83,8 +86,8 @@ export function renderMissionBriefingHtml({
                 <span class="lbl">Protected Savings</span>
               </div>
               <div class="stat-box">
-                <span class="val">${formatRupees(-mission.scamPenalty)}</span>
-                <span class="lbl">Missed Scam Hit</span>
+                <span class="val">${trustRec ? `${trustRec.trust}%` : '65%'}</span>
+                <span class="lbl">Citizen Trust</span>
               </div>
               <div class="stat-box">
                 <span class="val">${prevRec?.bestStars || 0}★ / 3★</span>
@@ -98,6 +101,11 @@ export function renderMissionBriefingHtml({
             <ul class="learn-list briefing-objectives">
               ${mission.objectives.map((o) => `<li>${escapeHtml(o)}</li>`).join('')}
             </ul>
+            ${
+              mission.secondaryObjective
+                ? `<p style="margin:0.55rem 0 0;font-size:0.77rem;color:#7dd3fc;"><strong>Bonus Objective:</strong> ${escapeHtml(mission.secondaryObjective)}</p>`
+                : ''
+            }
 
             <div class="briefing-star-rubric">
               <div><strong>★☆☆ 1 Star:</strong> Save citizen &amp; hit ≥ 60% accuracy</div>
@@ -111,7 +119,7 @@ export function renderMissionBriefingHtml({
           <img src="${charUrl}" alt="Cris" class="campaign-cris-thumb" />
           <div>
             <p style="margin:0;font-size:0.84rem;">${escapeHtml(crisNote)}</p>
-            <p style="margin:0.18rem 0 0;font-size:0.76rem;color:var(--muted);">${escapeHtml(continuityLine)}</p>
+            <p style="margin:0.18rem 0 0;font-size:0.76rem;color:var(--muted);">${escapeHtml(callback.text)}</p>
           </div>
         </div>
 

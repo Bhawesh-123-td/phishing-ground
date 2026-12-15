@@ -9,6 +9,8 @@
  *     Monitor Glow, Incoming Notification Flag.
  */
 
+import { playBootHum, playPing, playTypingBurst } from '../game/sfx.js';
+
 export function renderAnalystRigSvg(idPrefix = 'rig') {
   return `
     <svg id="${idPrefix}-svg" class="analyst-rig-svg" viewBox="0 0 320 230" role="img" aria-label="Cris seated at the investigation workstation">
@@ -270,6 +272,7 @@ export class AnalystRigController {
     // 6. Monitor powers on
     schedule(2050, () => {
       this.monitorOn = true;
+      playBootHum();
       say('Workstation monitor powers online...');
     });
 
@@ -282,6 +285,7 @@ export class AnalystRigController {
     // 8. Begins rhythmic typing
     schedule(2620, () => {
       this.state = 'typing';
+      playTypingBurst();
       say('Running initial Cipher Desk diagnostics...');
     });
 
@@ -299,6 +303,7 @@ export class AnalystRigController {
     // 11. Incoming alert flashes on monitor
     schedule(3580, () => {
       this.alertVisible = true;
+      playPing();
       say('⚡ Incoming alert detected on workstation!');
     });
 

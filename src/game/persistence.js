@@ -1,21 +1,27 @@
 /**
- * Persistent localStorage save/load engine for Phishing Ground campaign.
- * Survives browser refreshes cleanly and degrades gracefully if storage is restricted.
+ * Persistent localStorage save/load & migration engine (v3) for Phishing Ground.
+ * Migrates v1/v2 saves seamlessly without losing stars, unlocks, or generated missions.
  */
 
 import { evaluateNewAchievements } from './stars.js';
 
 export const SAVE_STORAGE_KEY = 'pg_campaign_save_v1';
+export const CURRENT_SAVE_VERSION = 3;
 
 export function createDefaultSave() {
   return {
-    version: 2,
+    version: CURRENT_SAVE_VERSION,
     unlockedLevel: 1,
     totalEvidenceFound: 0,
     totalAiScans: 0,
     achievements: [],
     levels: {},
     generatedMissions: {},
+    playerPerformance: {
+      familyAttempts: {},
+      familyErrors: {},
+    },
+    citizenTrust: {},
     settings: {
       sfxEnabled: true,
       ambientEnabled: true,
@@ -26,6 +32,58 @@ export function createDefaultSave() {
   };
 }
 
+export function migrateSave(parsed) {
+  const base = createDefaultSave();
+  if (!parsed || typeof parsed !== 'object') return base;
+
+  const migrated = {
+    ...base,
+    ...parsed,
+    version: CURRENT_SAVE_VERSION,
+    unlockedLevel: Math.max(1, Number(parsed.unlockedLevel) || 1),
+    totalEvidenceFound: Math.max(0, Number(parsed.totalEvidenceFound) || 0),
+    totalAiScans: Math.max(0, Number(parsed.totalAiScans) || 0),
+    achievements: Array.isArray(parsed.achievements) ? parsed.achievements : [],
+    levels: parsed.levels && typeof parsed.levels === 'object' ? parsed.levels : {},
+    generatedMissions:
+      parsed.generatedMissions && typeof parsed.generatedMissions === 'object'
+        ? parsed.generatedMissions
+        : {},
+    playerPerformance: {
+      familyAttempts:
+        parsed.playerPerformance?.familyAttempts &&
+        typeof parsed.playerPerformance.familyAttempts === 'object'
+          ? { ...parsed.playerPerformance.familyAttempts }
+          : {},
+      familyErrors:
+        parsed.playerPerformance?.familyErrors &&
+        typeof parsed.playerPerformance.familyErrors === 'object'
+          ? { ...parsed.playerPerformance.familyErrors }
+          : {},
+    },
+    citizenTrust:
+      parsed.citizenTrust && typeof parsed.citizenTrust === 'object'
+        ? { ...parsed.citizenTrust }
+        : {},
+    settings: {
+      ...base.settings,
+      ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}),
+    },
+  };
+
+  // v2 -> v3 migration: align any pre-existing generated missions' worldId to 10-levels-per-world
+  for (const key of Object.keys(migrated.generatedMissions)) {
+    const m = migrated.generatedMissions[key];
+    if (m && typeof m === 'object' && Number.isInteger(m.levelNumber)) {
+      m.worldId = Math.ceil(m.levelNumber / 10);
+      m.posInWorld = ((m.levelNumber - 1) % 10) + 1;
+      m.isBoss = m.posInWorld === 10;
+    }
+  }
+
+  return migrated;
+}
+
 export function loadSave(storage = null) {
   const store = storage || (typeof window !== 'undefined' ? window.localStorage : null);
   const base = createDefaultSave();
@@ -34,24 +92,11 @@ export function loadSave(storage = null) {
     const raw = store.getItem(SAVE_STORAGE_KEY);
     if (!raw) return base;
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return base;
-    return {
-      ...base,
-      ...parsed,
-      unlockedLevel: Math.max(1, Number(parsed.unlockedLevel) || 1),
-      totalEvidenceFound: Number(parsed.totalEvidenceFound) || 0,
-      totalAiScans: Number(parsed.totalAiScans) || 0,
-      achievements: Array.isArray(parsed.achievements) ? parsed.achievements : [],
-      levels: parsed.levels && typeof parsed.levels === 'object' ? parsed.levels : {},
-      generatedMissions:
-        parsed.generatedMissions && typeof parsed.generatedMissions === 'object'
-          ? parsed.generatedMissions
-          : {},
-      settings: {
-        ...base.settings,
-        ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}),
-      },
-    };
+    const migrated = migrateSave(parsed);
+    if ((parsed?.version || 1) < CURRENT_SAVE_VERSION) {
+      saveProgress(migrated, store);
+    }
+    return migrated;
   } catch (err) {
     console.warn('Could not load saved campaign progress; using default save:', err);
     return base;
@@ -90,6 +135,22 @@ export function getCompletedCount(save) {
   return count;
 }
 
+export function recordFamilyPerformance(save, roundHistory = []) {
+  if (!save.playerPerformance) {
+    save.playerPerformance = { familyAttempts: {}, familyErrors: {} };
+  }
+  for (const entry of roundHistory) {
+    const fam = entry?.message?.family;
+    if (!fam || fam === 'safe_legit') continue;
+    save.playerPerformance.familyAttempts[fam] =
+      (save.playerPerformance.familyAttempts[fam] || 0) + 1;
+    if (!entry?.result?.verdictCorrect) {
+      save.playerPerformance.familyErrors[fam] =
+        (save.playerPerformance.familyErrors[fam] || 0) + 1;
+    }
+  }
+}
+
 export function recordMissionRun(save, levelId, runSummary, storage = null) {
   const prev = save.levels[levelId] || {
     attempts: 0,
@@ -114,6 +175,22 @@ export function recordMissionRun(save, levelId, runSummary, storage = null) {
 
   save.totalEvidenceFound = (save.totalEvidenceFound || 0) + (runSummary.evidenceDiscovered || 0);
   save.totalAiScans = (save.totalAiScans || 0) + (runSummary.aiScansUsed || 0);
+
+  if (Array.isArray(runSummary.roundHistory) && runSummary.roundHistory.length > 0) {
+    recordFamilyPerformance(save, runSummary.roundHistory);
+  }
+
+  // Update recurring citizen trust & consequence ledger
+  if (runSummary.citizenName) {
+    if (!save.citizenTrust) save.citizenTrust = {};
+    const prevTrust = save.citizenTrust[runSummary.citizenName]?.trust ?? 65;
+    const delta = runSummary.stars >= 1 ? 15 + runSummary.stars * 5 : -25;
+    save.citizenTrust[runSummary.citizenName] = {
+      trust: Math.max(10, Math.min(100, prevTrust + delta)),
+      status: runSummary.stars >= 1 ? 'protected' : 'compromised',
+      lastLevelId: levelId,
+    };
+  }
 
   let newlyUnlockedLevelId = null;
   if (runSummary.stars >= 1 && levelId >= prevUnlocked) {
