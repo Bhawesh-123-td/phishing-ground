@@ -32,6 +32,60 @@
 
 ---
 
+## How to Play
+
+Open the live game at **https://bhawesh-123-td.github.io/phishing-ground/** (or `http://localhost:5173/` when running locally).
+
+### 1. Start Your Shift
+1. **Black Screen:** Click **`CLICK TO START`** (or press `Enter`).
+2. **Opening Cinematic:** Watch the 5-scene story intro (choose your analyst stance on Scene 4 with `1` or `2`), or press **`SKIP ⏭`** / `Esc` to jump straight to the **Main Menu**.
+3. **Main Menu → Mission Briefing:** Click **`Start First Shift · Case 01`** (or open **Campaign Map** to pick any unlocked case across Worlds 1–5 and Endless sectors).
+4. **Enter the Desk:** Review the citizen dossier, savings at risk, and **Bonus Objective**, then click **`▶ Enter Desk Workspace`** (you can click `Skip Entry ⏭` anytime during Cris's arrival animation).
+
+### 2. Investigate Each Message (10 Alerts per Case)
+1. **Open the Alert:** Click the **Laptop** (or **`💻 Open on Laptop`** on the center dispatch card, or press `Enter`). For SMS/Chat alerts, you can also click the **Desk Smartphone** to inspect caller-ID first.
+2. **Collect Forensic Clues:**
+   - Click **`🔎 Inspect Sender`** to inspect personal mobile numbers, irregular SMS codes, or lookalike email domains (e.g., `-help.` / `@notice.`).
+   - Click **`🔗 Inspect Links & Triggers`** to check external URLs, embedded callback numbers, OTP/PIN demands, upfront fee pressure, or genuine *"Never share OTP"* advisories.
+   - Discovered clues log automatically into your **📓 Evidence Notebook** (`+15 pts` each, plus `+20 pts` sender bonus on Identity Verification cases).
+3. **Optional — On-Device AI Co-Pilot (`3` scans per case, `4` with Trusted Ally bonus):**
+   - Click the **Glowing Blue Mouse**, **`🔍 AI Scan`**, or press `A` to run the local ONNX classifier and see word-occlusion risk highlights.
+   - *Watch out:* High Scammer AI mutation (`m`) uses leetspeak, letter spacing, and Hinglish that can lower AI accuracy—always verify sender & intent yourself.
+4. **Tag Red Flags (Optional Bonus):** Select up to **2 Red Flags** (`1`–`6`): `Urgency`, `Suspicious link`, `Asks OTP/PIN`, `Impersonation`, `Too good to be true`, `Money request` (leave empty on legitimate alerts for a clean bonus).
+5. **Stamp Your Verdict:** Pick **`✓ Approve Safe`** (`S`) for genuine alerts or **`⚠ Flag Scam`** (`F`) for fraud, review the explanation, and press **`Next Alert →`** (`Enter`).
+
+### 3. Interactive Desk Objects
+| Desk Object | What It Does |
+|---|---|
+| **💻 Laptop** | Opens / hides the active message terminal, red flags & SAFE/SCAM verdicts |
+| **🖱️ Glowing Blue Mouse** | Runs an On-Device AI Scan (`A`) |
+| **📱 Desk Smartphone** | Intercepts incoming SMS/Chat alerts & checks Caller-ID |
+| **⌨️ Wireless Keyboard** | Opens hotkeys, live adversary mutation (`m`) & quick inspection shortcuts |
+| **💡 Desk Lamp** | Opens **Settings** (sound, volume, timer on/off, reduced motion) & **Under the Hood** (Intel benchmarks + Engine toggle) |
+| **📓 Evidence Notebook** *(bottom-left)* | Reviews all forensic clues uncovered in the current case |
+| **📁 Case File** *(bottom-left)* | Displays citizen savings meter, Scammer AI mutation level & safety rules |
+
+*(On mobile and tablet screens, all 7 tools are accessible from the responsive desk bar at the top.)*
+
+### 4. Keyboard Shortcuts
+- `Enter` / `Space` — Open incoming alert / advance to next alert
+- `1`–`6` — Toggle up to 2 Red Flag tags
+- `A` — Run On-Device AI Scan
+- `S` — Approve **SAFE**
+- `F` — Flag **SCAM**
+- `P` — Pause shift
+- `Esc` — Close open modal / skip cinematic
+
+### 5. Winning, Stars & Tips
+- **Protect Savings:** Missed scams drain the citizen's rupee savings; false alarms on genuine alerts incur a smaller penalty. If savings drop to `₹0`, replay the case to protect them.
+- **Three-Star Rubric:**
+  - **★☆☆ (1 Star):** Citizen survives (`> ₹0`) with **≥ 60% accuracy** → **unlocks the next case**.
+  - **★★☆ (2 Stars):** **≥ 75% accuracy** + **≥ 2 clues** logged (or strong flag tagging).
+  - **★★★ (3 Stars):** **≥ 90% accuracy**, **0 missed scams**, and **≥ 4 forensic clues** logged.
+- **Pro Tip:** Don't auto-flag every bank SMS—legitimate alerts use `-S` service headers, avoid clickable verification links, and remind you **never to share OTP/PIN**. You can also toggle the per-alert timer off anytime under **💡 Lamp → Settings**.
+
+---
+
 ## Architecture & Four-Layer AI Separation
 
 ```mermaid
