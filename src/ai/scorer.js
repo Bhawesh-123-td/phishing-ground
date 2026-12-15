@@ -8,6 +8,7 @@ function resolvePublicUrl(relPath) {
 }
 
 function isLocalHostContext() {
+  if (typeof window === 'undefined' || !window.location) return false;
   const host = window.location.hostname;
   return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
 }
@@ -24,6 +25,7 @@ export class OnDeviceScorer {
     this.meta = null;
     this.ready = false;
     this.loading = false;
+    this.initPromise = null;
     this.error = null;
     this.latenciesByEngine = {
       wasm: [],
@@ -43,39 +45,45 @@ export class OnDeviceScorer {
 
   async init() {
     if (this.ready) return;
-    if (this.loading) return;
+    if (this.initPromise) return this.initPromise;
+
     this.loading = true;
     this.error = null;
 
-    try {
-      const metaUrl = resolvePublicUrl('models/model_meta.json');
-      const metaResp = await fetch(metaUrl);
-      if (!metaResp.ok) {
-        throw new Error(`Could not load model metadata (${metaResp.status})`);
+    this.initPromise = (async () => {
+      try {
+        const metaUrl = resolvePublicUrl('models/model_meta.json');
+        const metaResp = await fetch(metaUrl);
+        if (!metaResp.ok) {
+          throw new Error(`Could not load model metadata (${metaResp.status})`);
+        }
+        this.meta = await metaResp.json();
+
+        ort.env.wasm.wasmPaths = {
+          mjs: resolvePublicUrl('ort/ort-wasm-simd-threaded.mjs'),
+          wasm: resolvePublicUrl('ort/ort-wasm-simd-threaded.wasm'),
+        };
+        ort.env.wasm.numThreads = 1;
+        ort.env.wasm.proxy = false;
+
+        const modelUrl = resolvePublicUrl(`models/${this.meta.model_file}`);
+        const t0 = performance.now();
+        this.session = await ort.InferenceSession.create(modelUrl, {
+          executionProviders: ['wasm'],
+        });
+        this.loadMs = performance.now() - t0;
+        this.ready = true;
+      } catch (err) {
+        this.error = err instanceof Error ? err.message : String(err);
+        this.ready = false;
+        throw err;
+      } finally {
+        this.loading = false;
+        this.initPromise = null;
       }
-      this.meta = await metaResp.json();
+    })();
 
-      ort.env.wasm.wasmPaths = {
-        mjs: resolvePublicUrl('ort/ort-wasm-simd-threaded.mjs'),
-        wasm: resolvePublicUrl('ort/ort-wasm-simd-threaded.wasm'),
-      };
-      ort.env.wasm.numThreads = 1;
-      ort.env.wasm.proxy = false;
-
-      const modelUrl = resolvePublicUrl(`models/${this.meta.model_file}`);
-      const t0 = performance.now();
-      this.session = await ort.InferenceSession.create(modelUrl, {
-        executionProviders: ['wasm'],
-      });
-      this.loadMs = performance.now() - t0;
-      this.ready = true;
-    } catch (err) {
-      this.error = err instanceof Error ? err.message : String(err);
-      this.ready = false;
-      throw err;
-    } finally {
-      this.loading = false;
-    }
+    return this.initPromise;
   }
 
   async probeLocalOpenVino() {
@@ -220,17 +228,32 @@ export class OnDeviceScorer {
   }
 
   parseProbRow(probsFlat, rowIdx, numClasses) {
+    if (!this.meta || !Array.isArray(this.meta.classes) || this.meta.classes.length !== numClasses) {
+      throw new Error('Model metadata classes mismatch output tensor shape');
+    }
     const offset = rowIdx * numClasses;
+    if (!probsFlat || offset < 0 || offset + numClasses > probsFlat.length) {
+      throw new Error('Model probability buffer truncated or out of range');
+    }
     const probs = {};
     let bestIdx = 0;
     let bestProb = -1;
+    let probSum = 0;
     for (let c = 0; c < numClasses; c += 1) {
       const p = probsFlat[offset + c];
-      probs[this.meta.classes[c]] = p;
-      if (p > bestProb) {
-        bestProb = p;
+      if (!Number.isFinite(p) || p < -1e-4 || p > 1 + 1e-4) {
+        throw new Error(`Invalid non-finite or out-of-range probability output: ${p}`);
+      }
+      const clamped = Math.max(0, Math.min(1, p));
+      probSum += clamped;
+      probs[this.meta.classes[c]] = clamped;
+      if (clamped > bestProb) {
+        bestProb = clamped;
         bestIdx = c;
       }
+    }
+    if (probSum < 0.95 || probSum > 1.05) {
+      throw new Error(`Model probabilities failed normalization check (sum=${probSum.toFixed(4)})`);
     }
     const safeIdx = this.meta.safe_class_index ?? 0;
     const scamRisk = Math.max(0, Math.min(1, 1 - probsFlat[offset + safeIdx]));

@@ -35,6 +35,8 @@ import {
 } from '../src/game/mission_generator.js';
 import { getLevelPreview, getOrCreateMission, getVisibleWorlds, getWorldLevels } from '../src/game/campaign_manager.js';
 import { buildRecurringStoryCallback } from '../src/game/story_consequences.js';
+import { evaluateSecondaryObjective } from '../src/game/scoring.js';
+import { OnDeviceScorer } from '../src/ai/scorer.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -363,7 +365,90 @@ recordMissionRun(
 );
 assert(consequenceSave.citizenTrust['Elena Rao'].status === 'compromised', 'Failed run must mark citizen compromised');
 const cbRecovery = buildRecurringStoryCallback(consequenceSave, 2, { personaName: 'Zayn Kapoor' });
-assert(cbRecovery.hasCallback && cbRecovery.tone === 'recovery', 'Compromised earlier citizen must trigger recovery callback');
+assert(
+  cbRecovery.hasCallback &&
+    cbRecovery.tone === 'recovery' &&
+    cbRecovery.mutationDelta > 0 &&
+    cbRecovery.recoveryTargetCitizen === 'Elena Rao',
+  'Compromised earlier citizen must trigger recovery callback with mutation escalation and recovery target',
+);
+
+// Winning Case 02 with recoveredCitizenName must restore Elena Rao's trust & status and trigger ally bonus on Case 03
+recordMissionRun(
+  consequenceSave,
+  2,
+  {
+    stars: 3,
+    score: 2300,
+    accuracy: 1.0,
+    survived: true,
+    correctCount: 10,
+    totalCount: 10,
+    missedScams: 0,
+    evidenceDiscovered: 5,
+    aiScansUsed: 1,
+    peakMutation: 0.25,
+    citizenName: 'Zayn Kapoor',
+    secondaryCitizenName: 'Arav (Hostel Roommate)',
+    recoveredCitizenName: 'Elena Rao',
+  },
+  mockStorage,
+);
+assert(
+  consequenceSave.citizenTrust['Elena Rao'].status === 'protected' &&
+    consequenceSave.citizenTrust['Elena Rao'].history.some((h) => h.outcome === 'recovered'),
+  'Recovery victory must clear compromised state and log recovery history',
+);
+assert(
+  consequenceSave.citizenTrust['Arav (Hostel Roommate)']?.status === 'protected',
+  'Protection mission must also record secondary citizen trust',
+);
+const cbAlly = buildRecurringStoryCallback(consequenceSave, 3, { personaName: 'Vikram Shah' });
+assert(
+  cbAlly.hasCallback && cbAlly.tone === 'ally' && cbAlly.scanDelta === 1 && cbAlly.mutationDelta < 0,
+  'High-trust protected ally must grant +1 AI Scan and lower starting mutation',
+);
+
+// 3d. Evaluated secondary objectives across mission types
+assert(
+  evaluateSecondaryObjective({ type: 'identity_verification' }, { survived: true, senderAudits: 3 }).bonusPoints === 150 &&
+    evaluateSecondaryObjective({ type: 'identity_verification' }, { survived: true, senderAudits: 2 }).achieved === false,
+  'Identity verification bonus requires >= 3 sender audits',
+);
+assert(
+  evaluateSecondaryObjective({ type: 'network_investigation' }, { survived: true, networkLinkedCount: 3 }).achieved === true &&
+    evaluateSecondaryObjective({ type: 'speed' }, { survived: true, accuracy: 0.85 }).achieved === true &&
+    evaluateSecondaryObjective({ type: 'speed' }, { survived: true, accuracy: 0.7 }).achieved === false &&
+    evaluateSecondaryObjective({ type: 'boss', isBoss: true }, { survived: true, missedScams: 0 }).achieved === true &&
+    evaluateSecondaryObjective({ type: 'investigation' }, { survived: true, falseAlarms: 0 }).achieved === true &&
+    evaluateSecondaryObjective({ type: 'investigation' }, { survived: true, falseAlarms: 1 }).achieved === false,
+  'Secondary objective evaluation must accurately score every mission type',
+);
+
+// 3e. OnDeviceScorer probability validation (reject NaN, truncated, unnormalized outputs)
+const testScorer = new OnDeviceScorer();
+testScorer.meta = { classes: ['safe_legit', 'kyc_bank'], safe_class_index: 0 };
+const okParsed = testScorer.parseProbRow(new Float32Array([0.2, 0.8]), 0, 2);
+assert(Math.abs(okParsed.scamRisk - 0.8) < 1e-6 && okParsed.predictedClass === 'kyc_bank', 'Valid probs must parse cleanly');
+let threwNan = false;
+try {
+  testScorer.parseProbRow(new Float32Array([Number.NaN, 0.5]), 0, 2);
+} catch {
+  threwNan = true;
+}
+let threwSum = false;
+try {
+  testScorer.parseProbRow(new Float32Array([0.1, 0.1]), 0, 2);
+} catch {
+  threwSum = true;
+}
+let threwTrunc = false;
+try {
+  testScorer.parseProbRow(new Float32Array([0.5]), 0, 2);
+} catch {
+  threwTrunc = true;
+}
+assert(threwNan && threwSum && threwTrunc, 'OnDeviceScorer.parseProbRow must reject NaN, unnormalized, and truncated tensors');
 
 const weakFam = detectWeakestFamily(consequenceSave.playerPerformance, ['kyc_bank', 'upi_otp']);
 assert(weakFam === 'upi_otp', `Expected weakest family upi_otp, got ${weakFam}`);

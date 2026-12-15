@@ -19,7 +19,13 @@ import {
   pickNextMessage,
   recordFamilyOutcome,
 } from './game/sampler.js';
-import { evaluateAnswer, formatRupees, streakMultiplier } from './game/scoring.js';
+import {
+  evaluateAnswer,
+  evaluateSecondaryObjective,
+  formatRupees,
+  streakMultiplier,
+} from './game/scoring.js';
+import { buildRecurringStoryCallback } from './game/story_consequences.js';
 import { mutateMessage, updateMutationIntensity } from './game/mutator.js';
 import {
   getAudioSettings,
@@ -99,6 +105,9 @@ const state = {
   confirmResetCampaign: false,
   paused: false,
   identityCheckedBonusGiven: false,
+  senderAuditedCurrentAlert: false,
+  senderAuditsThisRound: 0,
+  activeStoryCallback: null,
   networkLinkedCategories: [],
 
   currentLevelId: 1,
@@ -354,6 +363,7 @@ function loadNextMessage(playSound = true) {
   state.inspectedSender = false;
   state.inspectedLinks = false;
   state.identityCheckedBonusGiven = false;
+  state.senderAuditedCurrentAlert = false;
   state.showKeyboardModal = false;
   state.showPhoneModal = false;
   state.samplerInfo = sampledDist;
@@ -568,23 +578,30 @@ function startLevel(levelNumberOrZeroIdx) {
   state.selectedLevelId = level.id;
   state.selectedWorldId = level.worldId || Math.ceil(level.id / LEVELS_PER_WORLD);
   state.screen = 'play';
+  const storyCallback = buildRecurringStoryCallback(state.save, level.id, level);
+  state.activeStoryCallback = storyCallback;
   state.savings = level.startingSavings;
-  state.scansLeft = level.scanBudget;
+  state.scansLeft = Math.max(1, Math.min(4, level.scanBudget + (storyCallback.scanDelta || 0)));
   state.aiScansThisRound = 0;
   state.roundEvidenceLog = [];
   state.identityCheckedBonusGiven = false;
+  state.senderAuditedCurrentAlert = false;
+  state.senderAuditsThisRound = 0;
   state.networkLinkedCategories = [];
   state.lastRunResult = null;
   state.newlyUnlockedLevelId = null;
   state.messageIndex = 0;
   state.roundHistory = [];
-  state.mutationIntensity = Math.max(level.baseMutation, state.mutationIntensity * 0.85);
-  state.mutationIntensity = Math.round(state.mutationIntensity * 100) / 100;
+  const rawBaseMut = Math.max(level.baseMutation, state.mutationIntensity * 0.85) + (storyCallback.mutationDelta || 0);
+  state.mutationIntensity = Math.min(0.9, Math.max(0, Math.round(rawBaseMut * 100) / 100));
   state.peakMutation = Math.max(state.peakMutation, state.mutationIntensity);
   state.safeSlots = generateSafeSlots(level.roundSize, level.safeCount);
   state.deskOpeningActive = !state.reducedMotion;
   state.deskOpeningLine = 'Night desk empty. Standing by...';
   loadNextMessage(!state.deskOpeningActive);
+  if (storyCallback.hasCallback) {
+    state.analystLine = `${storyCallback.effectSummary}. Click the Laptop to inspect Alert 1/${level.roundSize}.`;
+  }
   render();
 }
 
@@ -684,7 +701,13 @@ function submitVerdict(choice) {
 function discoverEvidence(source) {
   if (state.screen !== 'play' || !state.currentMessage) return;
   const level = getCurrentMission();
-  if (source === 'sender') state.inspectedSender = true;
+  if (source === 'sender') {
+    state.inspectedSender = true;
+    if (!state.senderAuditedCurrentAlert && !state.feedback) {
+      state.senderAuditedCurrentAlert = true;
+      state.senderAuditsThisRound += 1;
+    }
+  }
   if (source === 'links') state.inspectedLinks = true;
 
   let identityBonus = 0;
@@ -732,6 +755,7 @@ function finalizeMissionRound() {
   const totalCount = state.roundHistory.length;
   const correctCount = state.roundHistory.filter((r) => r.result.verdictCorrect).length;
   const missedScams = state.roundHistory.filter((r) => r.result.outcome === 'missed_scam').length;
+  const falseAlarms = state.roundHistory.filter((r) => r.result.outcome === 'false_alarm').length;
 
   let truthFlagsTotal = 0;
   let matchedFlagsTotal = 0;
@@ -754,6 +778,22 @@ function finalizeMissionRound() {
     flagRecall,
   });
 
+  const secondaryEval = evaluateSecondaryObjective(level, {
+    survived,
+    accuracy: starEval.accuracy,
+    missedScams,
+    falseAlarms,
+    evidenceDiscovered,
+    senderAudits: state.senderAuditsThisRound,
+    networkLinkedCount: state.networkLinkedCategories.length,
+  });
+  if (secondaryEval.bonusPoints > 0) {
+    state.score += secondaryEval.bonusPoints;
+  }
+
+  const recoveredCitizenName =
+    starEval.stars >= 1 ? state.activeStoryCallback?.recoveryTargetCitizen || null : null;
+
   const runSummary = {
     stars: starEval.stars,
     score: state.score,
@@ -767,6 +807,8 @@ function finalizeMissionRound() {
     peakMutation: state.peakMutation,
     roundHistory: state.roundHistory,
     citizenName: level.personaName,
+    secondaryCitizenName: level.secondaryCitizenName || null,
+    recoveredCitizenName,
   };
 
   const { newlyUnlockedLevelId, newAchievements } = recordMissionRun(
@@ -778,6 +820,8 @@ function finalizeMissionRound() {
   state.newlyUnlockedLevelId = newlyUnlockedLevelId;
   state.lastRunResult = {
     starEval,
+    secondaryEval,
+    recoveredCitizenName,
     newlyUnlockedLevelId,
     newAchievements,
     profile: level,
@@ -1376,16 +1420,16 @@ function renderAiHoloReadout() {
   return `
     <aside class="ai-holo-card" aria-live="polite" aria-label="On-device AI scan readout">
       <div class="scan-head">
-        <span class="risk-badge ${riskClass}">${riskIcon} ${riskPct}% Risk · ${escapeHtml(predLabel)}</span>
+        <span class="risk-badge ${riskClass}">${riskIcon} Model Estimate: ${riskPct}% Risk · ${escapeHtml(predLabel)}</span>
         <span class="latency-text">${out.latencyMs.toFixed(2)} ms · ${engineTag}</span>
       </div>
       <div class="word-pills">
-        ${scamPills || '<span class="word-pill">No strong scam tokens</span>'}
+        ${scamPills || '<span class="word-pill">No high-sensitivity scam tokens</span>'}
         ${safePills}
       </div>
       ${uncertaintyBanner}
       <p style="margin:0.4rem 0 0;font-size:0.71rem;color:var(--muted);">
-        Batched ${out.batchSize} word-occlusion variants strictly on-device.
+        Token sensitivity via ${out.batchSize} leave-one-word-out runs on-device (approximate classifier shift, not causal proof). Use Rule-Based Forensics &amp; your judgment to decide.
       </p>
     </aside>
   `;
@@ -1647,6 +1691,17 @@ function renderLevelEndOverlay() {
       ? `<div class="unlock-banner" style="border-color:rgba(251,191,36,0.65);background:rgba(38,26,8,0.65);color:#fde68a;">🏆 <strong>Achievement${run.newAchievements.length > 1 ? 's' : ''} Unlocked:</strong> ${run.newAchievements.map((a) => `${a.icon} ${escapeHtml(a.title)}`).join(' · ')}</div>`
       : '';
 
+  const secondaryHtml = run?.secondaryEval
+    ? `<div class="consequence-box" style="border-color:${run.secondaryEval.achieved ? 'rgba(52,211,153,0.6)' : 'var(--border)'};background:${run.secondaryEval.achieved ? 'rgba(10,38,30,0.68)' : 'var(--surface-2)'};">
+        <strong>${run.secondaryEval.achieved ? `✓ Bonus Objective Complete (+${run.secondaryEval.bonusPoints} pts)` : '○ Bonus Objective Not Met'}:</strong>
+        ${escapeHtml(run.secondaryEval.label)} <span style="color:var(--muted);">(${escapeHtml(run.secondaryEval.detail)})</span>
+      </div>`
+    : '';
+
+  const recoveryHtml = run?.recoveredCitizenName
+    ? `<div class="unlock-banner" style="border-color:rgba(56,189,248,0.6);background:rgba(8,30,52,0.7);color:#bae6fd;">🤝 <strong>Trust Restored:</strong> Containing this ring recovered <strong>${escapeHtml(run.recoveredCitizenName)}</strong>’s confidence (+30% Citizen Trust).</div>`
+    : '';
+
   return `
     <section class="summary-overlay" aria-label="Case results">
       <div class="uth-row-between">
@@ -1668,7 +1723,9 @@ function renderLevelEndOverlay() {
 
       ${unlockBannerHtml}
       ${achBannerHtml}
+      ${recoveryHtml}
       ${celebrationHtml}
+      ${secondaryHtml}
 
       <div class="consequence-box">
         <strong>Citizen Story Consequence:</strong>

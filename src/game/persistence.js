@@ -194,16 +194,53 @@ export function recordMissionRun(save, levelId, runSummary, storage = null) {
     recordFamilyPerformance(save, runSummary.roundHistory);
   }
 
-  // Update recurring citizen trust & consequence ledger
-  if (runSummary.citizenName) {
+  // Update recurring citizen trust, secondary partner trust & recovery ledger
+  const updateCitizenTrust = (name, { won, stars, lvId, outcomeTag = null, trustBonus = null }) => {
+    if (!name) return;
     if (!save.citizenTrust) save.citizenTrust = {};
-    const prevTrust = save.citizenTrust[runSummary.citizenName]?.trust ?? 65;
-    const delta = runSummary.stars >= 1 ? 15 + runSummary.stars * 5 : -25;
-    save.citizenTrust[runSummary.citizenName] = {
+    const prevRec = save.citizenTrust[name] || {};
+    const prevTrust = typeof prevRec.trust === 'number' ? prevRec.trust : 65;
+    const prevHistory = Array.isArray(prevRec.history) ? prevRec.history.slice(-7) : [];
+    const delta =
+      typeof trustBonus === 'number' ? trustBonus : won ? 15 + (stars || 0) * 5 : -25;
+    const nextStatus = won ? 'protected' : 'compromised';
+    save.citizenTrust[name] = {
       trust: Math.max(10, Math.min(100, prevTrust + delta)),
-      status: runSummary.stars >= 1 ? 'protected' : 'compromised',
-      lastLevelId: levelId,
+      status: nextStatus,
+      lastLevelId: Math.max(Number(prevRec.lastLevelId || 0), lvId),
+      history: [
+        ...prevHistory,
+        { levelId: lvId, outcome: outcomeTag || nextStatus, stars: stars || 0 },
+      ],
     };
+  };
+
+  if (runSummary.citizenName) {
+    updateCitizenTrust(runSummary.citizenName, {
+      won: runSummary.stars >= 1,
+      stars: runSummary.stars,
+      lvId: levelId,
+    });
+  }
+  if (runSummary.secondaryCitizenName) {
+    updateCitizenTrust(runSummary.secondaryCitizenName, {
+      won: runSummary.stars >= 1 && (runSummary.missedScams || 0) === 0,
+      stars: runSummary.stars,
+      lvId: levelId,
+    });
+  }
+  if (
+    runSummary.stars >= 1 &&
+    runSummary.recoveredCitizenName &&
+    save.citizenTrust?.[runSummary.recoveredCitizenName]?.status === 'compromised'
+  ) {
+    updateCitizenTrust(runSummary.recoveredCitizenName, {
+      won: true,
+      stars: runSummary.stars,
+      lvId: levelId,
+      outcomeTag: 'recovered',
+      trustBonus: 30,
+    });
   }
 
   let newlyUnlockedLevelId = null;

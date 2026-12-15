@@ -178,12 +178,15 @@ export function renderUnderTheHoodPanel({
       ${liveTelemetry}
       ${benchHtml}
       <div class="uth-section">
-        <h4>What the Local AI Analyzes & Its Limits</h4>
-        <p class="uth-sub">
-          <strong>On-Device Pipeline:</strong> Text is hashed locally into 8,192 word (1–2) &amp; character (3–4) n-gram buckets and classified by a 2-layer MLP (<code>scam_detector.onnx</code>) inside Browser WASM or the optional Local OpenVINO CPU server. Messages never leave your machine.
-        </p>
+        <h4>Four-Layer Investigation Architecture &amp; Measured Limits</h4>
+        <ul class="learn-list" style="font-size:0.81rem;color:var(--muted);margin-bottom:0.45rem;">
+          <li><strong>1. On-Device Model Prediction:</strong> Text is hashed locally into 8,192 word (1–2) &amp; char (3–4) n-gram buckets and scored by a 2-layer MLP (<code>scam_detector.onnx</code>) via Browser WASM (or optional local OpenVINO CPU). Zero messages leave your device.</li>
+          <li><strong>2. Occlusion Sensitivity (Approximate):</strong> Single-word removal measures how sensitive <em>this classifier’s probability</em> is to individual tokens in one batched call—it is a local perturbation heuristic, not definitive causal proof.</li>
+          <li><strong>3. Rule-Based Forensics:</strong> <code>Inspect Sender</code> &amp; <code>Inspect Links</code> apply transparent, deterministic header/URL/policy checks independently of both the model and the hidden answer key.</li>
+          <li><strong>4. Human Decision:</strong> You combine all evidence to issue the final SAFE or SCAM verdict.</li>
+        </ul>
         <p class="uth-honest" style="margin-top:0.35rem;">
-          <strong>Measured Limit:</strong> When adaptive Scammer AI heavily obfuscates text (leetspeak, spacing, Hinglish at <code>m = 1.0</code>), measured evasion on unseen scam templates rises from <strong>4.2%</strong> to <strong>22.2%</strong>. AI is your co-pilot—human inspection always makes the final verdict.
+          <strong>Measured Limit (<code>eval/results.json</code>):</strong> When adaptive Scammer AI heavily obfuscates text (leetspeak, spacing, Hinglish at <code>m = 1.0</code>), measured evasion on unseen scam templates rises from <strong>4.2%</strong> to <strong>22.2%</strong> (and <strong>0.0% → 18.0%</strong> on hand-written wild scams). AI is an assistant—never an infallible oracle.
         </p>
       </div>
     </section>

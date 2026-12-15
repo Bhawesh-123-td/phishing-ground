@@ -75,3 +75,50 @@ export function formatRupees(amount) {
   const formatted = abs.toLocaleString('en-IN');
   return amount < 0 ? `-₹${formatted}` : `₹${formatted}`;
 }
+
+/**
+ * Evaluates a mission's secondary / bonus objective based on measured round telemetry.
+ * Returns { achieved, bonusPoints, label, detail } so Results can reward and explain it clearly.
+ */
+export function evaluateSecondaryObjective(level, stats) {
+  const type = level?.type || 'investigation';
+  const label = level?.secondaryObjective || 'Complete the shift with 0 false alarms.';
+  const survived = Boolean(stats?.survived);
+  const accuracy = Number(stats?.accuracy || 0);
+  const missedScams = Number(stats?.missedScams || 0);
+  const falseAlarms = Number(stats?.falseAlarms || 0);
+  const evidenceDiscovered = Number(stats?.evidenceDiscovered || 0);
+  const senderAudits = Number(stats?.senderAudits || 0);
+  const networkLinkedCount = Number(stats?.networkLinkedCount || 0);
+
+  let achieved = false;
+  let detail = '';
+
+  if (type === 'identity_verification') {
+    achieved = survived && senderAudits >= 3;
+    detail = `Sender audits completed: ${senderAudits}/3`;
+  } else if (type === 'network_investigation') {
+    achieved = survived && networkLinkedCount >= 3;
+    detail = `Threat categories linked: ${networkLinkedCount}/3`;
+  } else if (type === 'protection' || type === 'boss' || level?.isBoss) {
+    achieved = survived && missedScams === 0;
+    detail = missedScams === 0 ? '0 scams slipped past' : `${missedScams} scam(s) missed`;
+  } else if (type === 'evidence') {
+    const target = level?.evidenceTarget || 4;
+    achieved = survived && evidenceDiscovered >= target;
+    detail = `Forensic clues logged: ${evidenceDiscovered}/${target}`;
+  } else if (type === 'speed') {
+    achieved = survived && accuracy >= 0.8;
+    detail = `Dispatch accuracy: ${Math.round(accuracy * 100)}% (need ≥ 80%)`;
+  } else {
+    achieved = survived && falseAlarms === 0;
+    detail = falseAlarms === 0 ? '0 false alarms on real alerts' : `${falseAlarms} false alarm(s)`;
+  }
+
+  return {
+    achieved,
+    bonusPoints: achieved ? 150 : 0,
+    label,
+    detail,
+  };
+}

@@ -42,7 +42,12 @@ export function renderMissionBriefingHtml({
   const callbackHtml = callback.hasCallback
     ? `
       <div class="consequence-box" style="margin:0.75rem 0 0;border-color:${callback.tone === 'recovery' ? 'rgba(251,113,133,0.65)' : 'rgba(52,211,153,0.55)'};background:${callback.tone === 'recovery' ? 'rgba(52,14,26,0.72)' : 'rgba(10,38,30,0.72)'};">
-        <strong>${callback.tone === 'recovery' ? '⚠️ ' : '🤝 '}${escapeHtml(callback.headline)}:</strong>
+        <div class="uth-row-between" style="margin-bottom:0.22rem;">
+          <strong>${callback.tone === 'recovery' ? '⚠️ ' : '🤝 '}${escapeHtml(callback.headline)}</strong>
+          <span class="pill" style="border-color:${callback.tone === 'recovery' ? 'rgba(251,113,133,0.6)' : 'rgba(52,211,153,0.6)'};color:${callback.tone === 'recovery' ? '#fecdd3' : '#a7f3d0'};">
+            ${escapeHtml(callback.effectSummary)}
+          </span>
+        </div>
         ${escapeHtml(callback.text)}
       </div>
     `
